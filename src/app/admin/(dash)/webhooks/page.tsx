@@ -12,10 +12,12 @@
 import { listWebhooks, isDrWebhook } from '@/lib/cakto-server';
 import { CAKTO_WEBHOOK_EVENTS } from '@/lib/cakto';
 import { PageHeader, CaktoError, DateTime, StatusBadge, Td } from '../ui';
+import { requireAdmin } from '@/lib/admin-auth';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminWebhooksPage() {
+  await requireAdmin(); // defesa em profundidade (layout também exige)
   let data: Awaited<ReturnType<typeof listWebhooks>> | null = null;
   let error: unknown = null;
   try {

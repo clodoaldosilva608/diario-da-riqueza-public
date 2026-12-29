@@ -13,6 +13,7 @@
 import { listDrSubscriptions } from '@/lib/cakto-server';
 import { CaktoError, DateTime, PageHeader, StatusBadge, Td } from '../ui';
 import { cancelSubscriptionAction } from '../../actions';
+import { requireAdmin } from '@/lib/admin-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,6 +31,7 @@ export default async function AdminSubscriptionsPage({
 }: {
   searchParams: Promise<{ status?: string; ok?: string; erro?: string }>;
 }) {
+  await requireAdmin(); // defesa em profundidade (layout também exige)
   const { status = '', ok, erro } = await searchParams;
 
   let rows: Awaited<ReturnType<typeof listDrSubscriptions>>['data'] = [];

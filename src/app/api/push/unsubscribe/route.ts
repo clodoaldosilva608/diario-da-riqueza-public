@@ -25,7 +25,7 @@ export async function POST(req: Request) {
   if (!limit.allowed) {
     return NextResponse.json(
       { ok: false, error: 'Muitas requisições. Aguarde e tente de novo.' },
-      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec), 'Cache-Control': 'no-store' } },
     );
   }
   try {
@@ -33,14 +33,14 @@ export async function POST(req: Request) {
     if (text === null) {
       return NextResponse.json(
         { ok: false, error: 'Corpo muito grande.' },
-        { status: 413 },
+        { status: 413, headers: { 'Cache-Control': 'no-store' } },
       );
     }
     let body: unknown;
     try {
       body = JSON.parse(text);
     } catch {
-      return NextResponse.json({ ok: false, error: 'Corpo inválido.' }, { status: 400 });
+      return NextResponse.json({ ok: false, error: 'Corpo inválido.' }, { status: 400, headers: { 'Cache-Control': 'no-store' } });
     }
     const record =
       body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
@@ -56,17 +56,17 @@ export async function POST(req: Request) {
           ? keys.auth
           : undefined;
     if (!endpoint || endpoint.length > 500 || !endpoint.startsWith('https://')) {
-      return NextResponse.json({ ok: false, error: 'endpoint ausente' }, { status: 400 });
+      return NextResponse.json({ ok: false, error: 'endpoint ausente' }, { status: 400, headers: { 'Cache-Control': 'no-store' } });
     }
     const result = await removeSubscriptionWithProof(endpoint, auth);
     if (result === 'forbidden') {
       return NextResponse.json(
         { ok: false, error: 'Prova de inscrição inválida.' },
-        { status: 403 },
+        { status: 403, headers: { 'Cache-Control': 'no-store' } },
       );
     }
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true }, { headers: { 'Cache-Control': 'no-store' } });
   } catch {
-    return NextResponse.json({ ok: false, error: 'Corpo inválido.' }, { status: 400 });
+    return NextResponse.json({ ok: false, error: 'Corpo inválido.' }, { status: 400, headers: { 'Cache-Control': 'no-store' } });
   }
 }

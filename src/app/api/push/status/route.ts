@@ -11,9 +11,12 @@ export const dynamic = 'force-dynamic';
  * para a inscrição (applicationServerKey, base64url).
  */
 export async function GET() {
-  return NextResponse.json({
-    configured: isPushConfigured(),
-    publicKey: getVapidPublicKey(),
-    persistence: pushPersistenceMode(),
-  });
+  return NextResponse.json(
+    {
+      configured: isPushConfigured(),
+      publicKey: getVapidPublicKey(),
+      persistence: pushPersistenceMode(),
+    },
+    { headers: { 'Cache-Control': 'no-store' } },
+  );
 }

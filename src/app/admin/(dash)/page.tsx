@@ -33,6 +33,7 @@ import {
   AdminTable, BRL, CaktoError, DateTime, MetricCard, MiniBars,
   PageHeader, StatusBadge, Td,
 } from './ui';
+import { requireAdmin } from '@/lib/admin-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,6 +51,7 @@ async function safe<T>(fn: () => Promise<T>, fallback: T): Promise<T> {
 }
 
 export default async function AdminDashboardPage() {
+  await requireAdmin(); // defesa em profundidade (layout também exige)
   let loadError: unknown = null;
   try {
     // Dispara token cedo para falhar rápido se não configurado

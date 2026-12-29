@@ -306,16 +306,24 @@ export function DiaryEntryForm({ open, onOpenChange, date, onSaved }: DiaryEntry
                 <BookOpen className="h-4 w-4 text-gold" /> Estudo do dia
               </p>
               <div className="grid gap-3 sm:grid-cols-2">
-                <Input
-                  placeholder="Tema (ex.: CDB)"
-                  value={studyTopic}
-                  onChange={(e) => setStudyTopic(e.target.value)}
-                />
-                <Input
-                  placeholder="Resumo do aprendizado"
-                  value={studySummary}
-                  onChange={(e) => setStudySummary(e.target.value)}
-                />
+                <div className="space-y-1.5">
+                  <Label htmlFor="de-study-topic">Tema do estudo</Label>
+                  <Input
+                    id="de-study-topic"
+                    placeholder="Tema (ex.: CDB)"
+                    value={studyTopic}
+                    onChange={(e) => setStudyTopic(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="de-study-summary">Resumo do aprendizado</Label>
+                  <Input
+                    id="de-study-summary"
+                    placeholder="Resumo do aprendizado"
+                    value={studySummary}
+                    onChange={(e) => setStudySummary(e.target.value)}
+                  />
+                </div>
               </div>
             </div>
 

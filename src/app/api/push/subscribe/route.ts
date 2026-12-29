@@ -30,7 +30,7 @@ export async function POST(req: Request) {
   if (!limit.allowed) {
     return NextResponse.json(
       { ok: false, error: 'Muitas requisições. Aguarde e tente de novo.' },
-      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec), 'Cache-Control': 'no-store' } },
     );
   }
   try {
@@ -38,14 +38,14 @@ export async function POST(req: Request) {
     if (text === null) {
       return NextResponse.json(
         { ok: false, error: 'Corpo muito grande.' },
-        { status: 413 },
+        { status: 413, headers: { 'Cache-Control': 'no-store' } },
       );
     }
     let body: unknown;
     try {
       body = JSON.parse(text);
     } catch {
-      return NextResponse.json({ ok: false, error: 'Corpo inválido.' }, { status: 400 });
+      return NextResponse.json({ ok: false, error: 'Corpo inválido.' }, { status: 400, headers: { 'Cache-Control': 'no-store' } });
     }
     const subscription =
       body && typeof body === 'object'
@@ -53,26 +53,26 @@ export async function POST(req: Request) {
         : undefined;
     const validated = validatePushSubscription(subscription);
     if (!validated.ok) {
-      return NextResponse.json({ ok: false, error: validated.error }, { status: 400 });
+      return NextResponse.json({ ok: false, error: validated.error }, { status: 400, headers: { 'Cache-Control': 'no-store' } });
     }
     if (!isPushConfigured()) {
       return NextResponse.json(
         { ok: false, error: 'Push não configurado no servidor.' },
-        { status: 503 },
+        { status: 503, headers: { 'Cache-Control': 'no-store' } },
       );
     }
     const result = await upsertSubscription(validated.value);
     if (result.status === 'full') {
       return NextResponse.json(
         { ok: false, error: 'Limite de inscrições atingido. Tente mais tarde.' },
-        { status: 503 },
+        { status: 503, headers: { 'Cache-Control': 'no-store' } },
       );
     }
     if (result.status !== 'ok') {
-      return NextResponse.json({ ok: false, error: 'Inscrição inválida.' }, { status: 400 });
+      return NextResponse.json({ ok: false, error: 'Inscrição inválida.' }, { status: 400, headers: { 'Cache-Control': 'no-store' } });
     }
-    return NextResponse.json({ ok: true, total: result.total });
+    return NextResponse.json({ ok: true, total: result.total }, { headers: { 'Cache-Control': 'no-store' } });
   } catch {
-    return NextResponse.json({ ok: false, error: 'Corpo inválido.' }, { status: 400 });
+    return NextResponse.json({ ok: false, error: 'Corpo inválido.' }, { status: 400, headers: { 'Cache-Control': 'no-store' } });
   }
 }

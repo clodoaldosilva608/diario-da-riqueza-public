@@ -1,5 +1,10 @@
 /**
  * Exportação Excel (.xlsx) — SheetJS. Uma aba por domínio de dados.
+ *
+ * Nota de prontidão (29/12/2026): a lib `xlsx` é usada SÓ para ESCREVER
+ * a planilha exportada (XLSX.write) — nenhum arquivo do usuário é lido/
+ * parseado com ela (importação de extrato é OFX/CSV próprio). Trocar a
+ * lib é decisão futura registrada, não bloqueio de lançamento.
  */
 
 import * as XLSX from 'xlsx';

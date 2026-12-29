@@ -85,9 +85,11 @@ function currentYear(): number {
   return new Date().getFullYear();
 }
 
-export const useAppStore = create<AppState>()(
-  persist(
-    (set) => ({
+type SetterKeys = {
+  [K in keyof AppState]: AppState[K] extends (...args: never[]) => unknown ? K : never;
+}[keyof AppState];
+
+const initialState: Omit<AppState, SetterKeys> = {
       onboarded: false,
       view: 'dashboard',
       focusMode: false,
@@ -114,7 +116,12 @@ export const useAppStore = create<AppState>()(
       tourDone: false,
       tourOpen: false,
       celebration: null,
+};
 
+export const useAppStore = create<AppState>()(
+  persist(
+    (set) => ({
+      ...initialState,
       setOnboarded: (v) => set({ onboarded: v }),
       setView: (v) => set({ view: v }),
       toggleFocus: () => set((s) => ({ focusMode: !s.focusMode })),
@@ -166,3 +173,12 @@ export const YEARS = (extra: number[] = []): number[] => {
   const set = new Set<number>([currentYear(), ...extra]);
   return [...set].sort((a, b) => b - a);
 };
+
+/**
+ * Volta a store ao estado inicial (wipe total): sem isto, o estado em
+ * memória (pasta/vault conectados, timestamps de convites, tema)
+ * sobreviveria ao apagar-tudo e seria repersistido no próximo set.
+ */
+export function resetAppStore(): void {
+  useAppStore.setState({ ...initialState, selectedYear: currentYear() });
+}

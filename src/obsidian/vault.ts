@@ -154,10 +154,12 @@ function goalPct(g: Goal): number {
 function buildDashboard(snap: VaultSnapshot): string {
   const L: string[] = [];
   const p = snap.profile;
-  const totalXP = snap.xpEvents.reduce((s, e) => s + e.amount, 0);
+  // Exemplo não é progresso do usuário: XP/streak só com dados reais
+  const realEntries = snap.entries.filter((e) => !e.exemplo);
+  const totalXP = snap.xpEvents.filter((e) => !e.exemplo).reduce((s, e) => s + e.amount, 0);
   const level = computeLevel(totalXP);
-  const streak = computeStreak(snap.entries);
-  const record = computeRecordStreak(snap.entries);
+  const streak = computeStreak(realEntries);
+  const record = computeRecordStreak(realEntries);
   const ativas = activeGoals(snap.goals);
   const concluidas = snap.goals.filter((g) => g.status === 'concluida');
   const estudosAtivos = snap.studies.filter((s) => s.status === 'estudando');
@@ -181,7 +183,7 @@ function buildDashboard(snap: VaultSnapshot): string {
   L.push(`- **XP total:** ${totalXP} — Nível **${level.name}**`);
   L.push(`- **Nível:** ${bar(level.progress)} ${level.progress}%`);
   L.push(`- **Streak atual:** ${streak} dia(s) • **Recorde:** ${record} dia(s)`);
-  L.push(`- **Entradas no diário:** ${snap.entries.length}`);
+  L.push(`- **Entradas no diário:** ${realEntries.length}`);
   L.push('');
 
   L.push('## 🎯 Metas ativas');

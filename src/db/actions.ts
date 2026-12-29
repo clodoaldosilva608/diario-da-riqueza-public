@@ -157,7 +157,8 @@ export async function saveEntry(input: SaveEntryInput): Promise<ActionResult> {
     }
     // Bônus de streak (calculado após inserir a entrada)
     await db.entries.add(entry);
-    const entries = await db.entries.toArray();
+    // Bônus de streak só com entradas REAIS (exemplo não infla a sequência)
+    const entries = (await db.entries.toArray()).filter((e) => !e.exemplo);
     const streak = computeStreak(entries);
     const bonus = streakBonusXP(streak);
     if (bonus > 0) {
@@ -271,12 +272,23 @@ export async function updateGoal(id: number, patch: Partial<Goal>): Promise<Acti
   if (!current) return { xpGained: 0, newAchievements: [] };
 
   const next: Goal = { ...current, ...patch, updatedAt: new Date().toISOString() };
-  // Conclusão de meta: XP +25 apenas na primeira vez
+  // Conclusão de meta: XP +25 uma única vez na vida da meta — meta de
+  // EXEMPLO nunca concede XP real e reabrir→concluir não refarma
+  // (xpAwardedAt persiste; legado sem o campo é coberto pelo evento XP).
   let xpGained = 0;
   if (patch.status === 'concluida' && current.status !== 'concluida') {
     next.completedAt = new Date().toISOString();
-    xpGained += 25;
-    await addXP('meta', 25, todayISO(), `Meta concluída: ${current.title}`);
+    if (!current.exemplo && !current.xpAwardedAt) {
+      const description = `Meta concluída: ${current.title}`;
+      const jaConcedido = (await db.xpEvents.where('type').equals('meta').toArray()).some(
+        (e) => e.description === description && !e.exemplo,
+      );
+      next.xpAwardedAt = new Date().toISOString();
+      if (!jaConcedido) {
+        xpGained += 25;
+        await addXP('meta', 25, todayISO(), description);
+      }
+    }
   }
   if (patch.status === 'ativa' && current.status === 'concluida') {
     next.completedAt = undefined;
@@ -476,13 +488,23 @@ export async function updateStudy(id: number, patch: Partial<Study>): Promise<Ac
     next.completedAt = new Date().toISOString();
   }
 
-  await db.studies.update(id, next);
-
+  // XP +30 uma única vez na vida do estudo — estudo de EXEMPLO nunca
+  // concede XP real e reabrir→concluir não refarma (ver updateGoal).
   let xpGained = 0;
   if (next.status === 'concluido' && current.status !== 'concluido') {
-    xpGained = 30;
-    await addXP('estudo', 30, todayISO(), `Estudo concluído: ${next.topic}`);
+    if (!current.exemplo && !current.xpAwardedAt) {
+      const description = `Estudo concluído: ${next.topic}`;
+      const jaConcedido = (await db.xpEvents.where('type').equals('estudo').toArray()).some(
+        (e) => e.description === description && !e.exemplo,
+      );
+      next.xpAwardedAt = new Date().toISOString();
+      if (!jaConcedido) {
+        xpGained = 30;
+        await addXP('estudo', 30, todayISO(), description);
+      }
+    }
   }
+  await db.studies.update(id, next);
   const newAchievements = await checkAchievements();
   return { xpGained, newAchievements };
 }
@@ -547,6 +569,12 @@ export async function maybeAutoBackup(enabled: boolean): Promise<void> {
 export async function restoreFromJSON(json: string): Promise<void> {
   const dump = JSON.parse(json) as FullDump;
   await restoreDump(dump);
+}
+
+/** JSON completo de UM backup (buscado só ao restaurar — a lista é leve) */
+export async function getBackupJSON(id: number): Promise<string | null> {
+  const backup = await db.backups.get(id);
+  return backup?.data ?? null;
 }
 
 export async function deleteBackup(id: number): Promise<void> {

@@ -142,6 +142,8 @@ export interface Goal {
   createdAt: string;
   updatedAt?: string;
   completedAt?: string;
+  /** Quando o XP de conclusão foi concedido (1x na vida; reabrir não refarma) */
+  xpAwardedAt?: string;
   exemplo?: boolean;
 }
 
@@ -189,6 +191,8 @@ export interface Study {
   createdAt: string;
   updatedAt?: string;
   completedAt?: string;
+  /** Quando o XP de conclusão foi concedido (1x na vida; reabrir não refarma) */
+  xpAwardedAt?: string;
   exemplo?: boolean;
 }
 

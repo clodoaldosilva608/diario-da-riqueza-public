@@ -67,8 +67,22 @@ export function useTemplates() {
   return useLiveQuery(() => db.templates.orderBy('createdAt').toArray(), [], []);
 }
 
+/** Metadados de backup para a lista (SEM o JSON — buscado ao restaurar) */
+export interface BackupMeta {
+  id?: number;
+  createdAt: string;
+  label: string;
+}
+
 export function useBackups() {
-  return useLiveQuery(() => db.backups.orderBy('createdAt').reverse().toArray(), [], []);
+  return useLiveQuery(
+    async (): Promise<BackupMeta[]> => {
+      const all = await db.backups.orderBy('createdAt').reverse().toArray();
+      return all.map(({ id, createdAt, label }) => ({ id, createdAt, label }));
+    },
+    [],
+    [],
+  );
 }
 
 /** Depósitos de um cofrinho (ou todos, sem filtro) — mais recentes primeiro */

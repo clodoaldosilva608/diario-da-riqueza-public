@@ -12,6 +12,7 @@ import {
   AdminTable, BRL, CaktoError, DateTime, PageHeader, Pager, SearchForm,
   StatusBadge, Td,
 } from '../ui';
+import { requireAdmin } from '@/lib/admin-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,6 +29,7 @@ export default async function AdminOrdersPage({
 }: {
   searchParams: Promise<{ page?: string; q?: string; status?: string }>;
 }) {
+  await requireAdmin(); // defesa em profundidade (layout também exige)
   const { page: pageStr, q, status: statusParam } = await searchParams;
   const page = Math.max(1, Number(pageStr ?? '1') || 1);
   const search = (q ?? '').trim();
