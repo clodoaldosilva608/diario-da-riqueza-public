@@ -11,11 +11,13 @@ import 'server-only';
  */
 
 import webpush from 'web-push';
+import { mapWithConcurrency } from './concurrency';
+import {
+  isCallablePushEndpoint,
+  type PushSubscriptionLike,
+} from './push-validation';
 
-export interface PushSubscriptionLike {
-  endpoint: string;
-  keys: { p256dh: string; auth: string };
-}
+export type { PushSubscriptionLike };
 
 export function isPushConfigured(): boolean {
   return Boolean(
@@ -56,6 +58,12 @@ export async function sendToSubscription(
   payload: PushPayload,
 ): Promise<{ ok: boolean; expired: boolean }> {
   if (!ensureConfigured()) return { ok: false, expired: false };
+  // Defesa em profundidade: inscrição legada com host fora da
+  // allowlist (gravada antes da validação de entrada) nunca é
+  // chamada — e é marcada expirada para sair do store na higiene.
+  if (!isCallablePushEndpoint(sub.endpoint)) {
+    return { ok: false, expired: true };
+  }
   try {
     await webpush.sendNotification(
       sub as unknown as Parameters<typeof webpush.sendNotification>[0],
@@ -72,17 +80,26 @@ export async function sendToSubscription(
   }
 }
 
-/** Envia para várias; devolve estatísticas + endpoints expirados (404/410) */
+/** Teto de envios simultâneos (M6: nem sequencial, nem flood) */
+const SEND_CONCURRENCY = 20;
+
+/**
+ * Envia para várias em lotes paralelos com concorrência limitada;
+ * devolve estatísticas + endpoints expirados (404/410 ou host fora
+ * da allowlist). Payload idêntico ao envio individual.
+ */
 export async function sendToMany(
   subs: PushSubscriptionLike[],
   payload: PushPayload,
 ): Promise<{ sent: number; expiredEndpoints: string[] }> {
+  const results = await mapWithConcurrency(subs, SEND_CONCURRENCY, (sub) =>
+    sendToSubscription(sub, payload),
+  );
   let sent = 0;
   const expiredEndpoints: string[] = [];
-  for (const sub of subs) {
-    const r = await sendToSubscription(sub, payload);
+  results.forEach((r, i) => {
     if (r.ok) sent++;
-    if (r.expired) expiredEndpoints.push(sub.endpoint);
-  }
+    if (r.expired) expiredEndpoints.push(subs[i].endpoint);
+  });
   return { sent, expiredEndpoints };
 }

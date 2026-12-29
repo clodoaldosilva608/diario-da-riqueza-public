@@ -69,6 +69,13 @@ export class DiarioRiquezaDB extends Dexie {
     // v3: + deleted_log (tombstones do sync Obsidian)
     // v4: + dreamDeposits (cofrinhos), importBatches (extratos),
     //      challengeCompletions (desafios da semana)
+    // v5: + índice `uid` nas tabelas sincronizáveis. Sem ele,
+    //      applyMergedDump (src/lib/sync/apply.ts) quebrava em
+    //      where('uid') com SchemaError ("KeyPath uid ... is not
+    //      indexed") — o Dexie exige índice para where(). Índice
+    //      NÃO-único de propósito: registros antigos podem não ter
+    //      uid (ensureUids preenche) e duplicidade legada não pode
+    //      impedir o upgrade do banco do usuário.
     this.version(4).stores({
       profile: 'id',
       dreams: '++id, achieved, createdAt',
@@ -81,6 +88,24 @@ export class DiarioRiquezaDB extends Dexie {
       achievements: 'key, unlockedAt',
       backups: '++id, createdAt',
       templates: '++id, name, createdAt',
+      handles: 'key',
+      deletedLog: 'key, deletedAt',
+      dreamDeposits: '++id, dreamId, date',
+      importBatches: '++id, importedAt',
+      challengeCompletions: 'key, completedAt',
+    });
+    this.version(5).stores({
+      profile: 'id',
+      dreams: '++id, uid, achieved, createdAt',
+      goals: '++id, uid, category, status, createdAt, deadline',
+      budget: '++id, uid, type, category, date, frequency',
+      studies: '++id, uid, area, status, progress, createdAt',
+      entries: '++id, uid, &date, year, createdAt',
+      attachments: '++id, entryDate',
+      xpEvents: '++id, type, date, createdAt',
+      achievements: 'key, unlockedAt',
+      backups: '++id, createdAt',
+      templates: '++id, uid, name, createdAt',
       handles: 'key',
       deletedLog: 'key, deletedAt',
       dreamDeposits: '++id, dreamId, date',
@@ -375,49 +400,168 @@ export async function dumpAll(): Promise<FullDump> {
   };
 }
 
-/** Restaura um dump completo (substitui registros por id/key). Tolerante a
- * backups antigos (sem uid/deletedLog) — ensureUids() roda no fim. */
-export async function restoreDump(dump: FullDump): Promise<void> {
-  if (!dump || dump.version !== 1) {
-    throw new Error('Formato de backup inválido ou incompatível.');
+/**
+ * Tabelas que a restauração SUBSTITUI por completo (limpa + bulkPut).
+ *
+ * Decisões deliberadas (Fase 2 da auditoria, achado A2):
+ * - `attachments` ENTRA: anexo pertence à entrada do backup; manter os
+ *   antigos misturaria estado (anexo órfão ou grudado numa entrada
+ *   restaurada de outra época, pois o vínculo é por entryDate).
+ * - `backups` NÃO entra: é o histórico local de snapshots (rede de
+ *   segurança do usuário, inclusive o caminho de volta se ele restaurar
+ *   o arquivo errado), não estado do app. Os backups locais atuais são
+ *   PRESERVADOS e `dump.backups` é ignorado na restauração.
+ * - `handles` NÃO entra: é o handle da pasta deste dispositivo
+ *   (FileSystemDirectoryHandle), não viaja em backup.
+ * - Tabela AUSENTE no dump (backup antigo, ex.: sem as tabelas v4) é
+ *   tolerada e termina VAZIA: restaurar substitui o estado, não mescla
+ *   com o que havia antes.
+ */
+export const RESTORABLE_TABLES = [
+  'profile',
+  'dreams',
+  'goals',
+  'budget',
+  'studies',
+  'entries',
+  'attachments',
+  'xpEvents',
+  'achievements',
+  'templates',
+  'deletedLog',
+  'dreamDeposits',
+  'importBatches',
+  'challengeCompletions',
+] as const;
+export type RestorableTable = (typeof RESTORABLE_TABLES)[number];
+
+/** Tabelas cuja PK é string obrigatória (key/id) num dump válido. */
+const STRING_PK_TABLES: Partial<Record<RestorableTable, string>> = {
+  profile: 'id',
+  achievements: 'key',
+  deletedLog: 'key',
+  challengeCompletions: 'key',
+};
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+/**
+ * Valida o formato de um dump ANTES de qualquer gravação.
+ *
+ * Forte o bastante para rejeitar dump malformado sem tocar no banco
+ * (a transação de restore nem começa), sem quebrar backups antigos v1:
+ * - precisa ser um objeto com `version === 1`;
+ * - `exportedAt`, se presente, precisa ser string (ausente é tolerado);
+ * - cada tabela conhecida PRESENTE precisa ser array de objetos;
+ *   tabela ausente é tolerada (backup antigo) e chaves desconhecidas
+ *   são ignoradas (compatibilidade futura);
+ * - PK string obrigatória nas tabelas de chave string; `id` numérico,
+ *   quando presente, precisa ser inteiro positivo;
+ * - PK duplicada dentro da mesma tabela e `date` duplicada em entries
+ *   (índice único) são rejeitadas aqui, não no meio da transação.
+ *
+ * Não valida campo a campo de cada entidade: o conteúdo de cada linha
+ * continua sendo responsabilidade de quem gerou o backup (dumpAll).
+ */
+export function validateFullDump(input: unknown): FullDump {
+  const invalid = (detail: string): Error =>
+    new Error(`Formato de backup inválido ou incompatível: ${detail}`);
+
+  if (!isPlainObject(input)) throw invalid('o backup não é um objeto JSON.');
+  if (input.version !== 1) {
+    throw invalid(`versão ${JSON.stringify(input.version)} não suportada (esperado 1).`);
   }
+  if (input.exportedAt !== undefined && typeof input.exportedAt !== 'string') {
+    throw invalid('exportedAt não é uma string.');
+  }
+
+  for (const table of RESTORABLE_TABLES) {
+    const rows = input[table];
+    if (rows === undefined) continue; // backup antigo sem a tabela
+    if (!Array.isArray(rows)) throw invalid(`tabela "${table}" não é uma lista.`);
+
+    const stringPk = STRING_PK_TABLES[table];
+    const seenPks = new Set<string | number>();
+    const seenEntryDates = new Set<string>();
+    for (const row of rows) {
+      if (!isPlainObject(row)) {
+        throw invalid(`tabela "${table}" contém item que não é um objeto.`);
+      }
+      if (stringPk) {
+        const pk = row[stringPk];
+        if (typeof pk !== 'string' || pk.length === 0) {
+          throw invalid(`tabela "${table}" contém registro sem "${stringPk}" válido.`);
+        }
+        if (seenPks.has(pk)) throw invalid(`tabela "${table}" tem chave duplicada.`);
+        seenPks.add(pk);
+      } else if (row.id !== undefined) {
+        if (typeof row.id !== 'number' || !Number.isInteger(row.id) || row.id <= 0) {
+          throw invalid(`tabela "${table}" contém id inválido.`);
+        }
+        if (seenPks.has(row.id)) throw invalid(`tabela "${table}" tem id duplicado.`);
+        seenPks.add(row.id);
+      }
+      if (table === 'entries' && row.date !== undefined) {
+        if (typeof row.date !== 'string' || row.date.length === 0) {
+          throw invalid('tabela "entries" contém registro sem data válida.');
+        }
+        if (seenEntryDates.has(row.date)) {
+          throw invalid('tabela "entries" tem duas entradas no mesmo dia.');
+        }
+        seenEntryDates.add(row.date);
+      }
+    }
+  }
+
+  return input as unknown as FullDump;
+}
+
+/**
+ * Restaura um dump completo SUBSTITUINDO o estado atual: limpa todas as
+ * tabelas restauráveis e grava as do backup, numa única transação que
+ * inclui TODAS as tabelas acessadas (inclusive as v4 dreamDeposits /
+ * importBatches / challengeCompletions — fora da transação, o Dexie
+ * lançava erro e nada era restaurado). Dump inválido é rejeitado por
+ * validateFullDump antes de qualquer limpeza. Backups locais e handle
+ * da pasta são preservados (ver RESTORABLE_TABLES). Tolerante a backups
+ * antigos (sem uid/tabelas novas) — ensureUids() roda no fim.
+ */
+export async function restoreDump(dump: unknown): Promise<void> {
+  const valid = validateFullDump(dump);
+  const tables = {
+    profile: db.profile,
+    dreams: db.dreams,
+    goals: db.goals,
+    budget: db.budget,
+    studies: db.studies,
+    entries: db.entries,
+    attachments: db.attachments,
+    xpEvents: db.xpEvents,
+    achievements: db.achievements,
+    templates: db.templates,
+    deletedLog: db.deletedLog,
+    dreamDeposits: db.dreamDeposits,
+    importBatches: db.importBatches,
+    challengeCompletions: db.challengeCompletions,
+  } as const;
+
   await db.transaction(
     'rw',
-    [
-      db.profile,
-      db.dreams,
-      db.goals,
-      db.budget,
-      db.studies,
-      db.entries,
-      db.attachments,
-      db.xpEvents,
-      db.achievements,
-      db.backups,
-      db.templates,
-      db.deletedLog,
-    ],
+    RESTORABLE_TABLES.map((name) => tables[name]),
     async () => {
-      if (dump.profile) await db.profile.bulkPut(dump.profile);
-      if (dump.dreams) await db.dreams.bulkPut(dump.dreams);
-      if (dump.goals) await db.goals.bulkPut(dump.goals);
-      if (dump.budget) await db.budget.bulkPut(dump.budget);
-      if (dump.studies) await db.studies.bulkPut(dump.studies);
-      if (dump.entries) await db.entries.bulkPut(dump.entries);
-      if (dump.attachments) await db.attachments.bulkPut(dump.attachments);
-      if (dump.xpEvents) await db.xpEvents.bulkPut(dump.xpEvents);
-      if (dump.achievements) await db.achievements.bulkPut(dump.achievements);
-      if (dump.backups) await db.backups.bulkPut(dump.backups);
-      if (dump.templates) await db.templates.bulkPut(dump.templates);
-      // v4 — tolerante a backups antigos sem essas tabelas
-      if (dump.dreamDeposits) await db.dreamDeposits.bulkPut(dump.dreamDeposits);
-      if (dump.importBatches) await db.importBatches.bulkPut(dump.importBatches);
-      if (dump.challengeCompletions) {
-        await db.challengeCompletions.bulkPut(dump.challengeCompletions);
+      // Substituição de verdade: nada do estado antigo sobrevive nas
+      // tabelas restauráveis (tabela ausente no dump termina vazia).
+      for (const name of RESTORABLE_TABLES) {
+        await tables[name].clear();
       }
-      // O estado volta a ser o do backup (inclui tombstones, se houver)
-      await db.deletedLog.clear();
-      if (dump.deletedLog) await db.deletedLog.bulkPut(dump.deletedLog);
+      for (const name of RESTORABLE_TABLES) {
+        const rows = valid[name];
+        if (rows && rows.length > 0) {
+          await (tables[name] as Table<unknown, string | number>).bulkPut(rows);
+        }
+      }
     },
   );
   await ensureUids();

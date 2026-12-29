@@ -3,22 +3,33 @@ import 'server-only';
 /**
  * Portal de Notícias — PERSISTÊNCIA (SERVER-ONLY). ⚠️ Nunca importar em client.
  *
- * Estratégia pensada para os DOIS ambientes do projeto:
+ * Mesmas camadas dos outros stores (push/sync), com degradação honesta:
  *
- * 1. Preview / self-host (sandbox): filesystem gravável → avisos em
- *    data/announcements.json e binários em data/media/<chave>. Persiste de
- *    verdade entre requisições e restarts.
+ * 1. Remoto (KV Upstash OU Vercel Blob, via src/lib/remote-store.ts) →
+ *    persistência REAL na Vercel. A lista vive na chave
+ *    `dr:announcements:list`; a mídia binária vive no Blob em
+ *    `dr/announcements/media/<chave>` (binário não vai para o KV).
+ * 2. Arquivo data/announcements.json + data/media/<chave> (preview /
+ *    self-host com disco gravável).
+ * 3. Memória da instância (última linha): funciona enquanto a lambda
+ *    viver e persistenceMode() === 'memoria' avisa o painel — nunca
+ *    fingimos persistência que não existe.
  *
- * 2. Vercel (serverless): filesystem de leitura — qualquer WRITE lança
- *    EROFS. Aqui a store degrada com honestidade: mantém o estado EM
- *    MEMÓRIA na instância quente (funciona enquanto a lambda viver),
- *    sinaliza persistenceMode() === 'memoria' para o painel exibir o
- *    aviso, e a LEITURA continua funcionando do arquivo semeado no repo.
- *    (Para persistência real na Vercel o próximo passo é plugar um
- *    KV/Blob externo — a interface desta store já isola isso.)
+ * O arquivo semeado no repo (data/announcements.json, hoje `[]`) é só o
+ * estado INICIAL: ele é lido quando ainda não há nada no remoto nem em
+ * memória, e NUNCA sobrescreve um estado já conhecido desta instância.
+ * (Era o bug A3 da auditoria: a listagem relia o seed `[]` a cada
+ * chamada e apagava o aviso recém-criado em produção.)
+ *
+ * Limite conhecido da mídia: sem Vercel Blob e sem disco gravável
+ * (ex.: só KV configurado, ou nenhum storage na Vercel), imagem/anexo
+ * ficam só na memória da instância e somem no restart/redeploy —
+ * persistenceMode() sinaliza 'memoria' nesse caso. A lista, com KV,
+ * persiste mesmo assim.
  *
  * Formato do JSON: um array de Announcement (src/lib/announcements.ts).
- * Binários NUNCA inline: saveMedia() grava o arquivo e devolve a chave.
+ * Binários NUNCA inline na lista: saveMedia() grava o arquivo e
+ * devolve a chave.
  */
 
 import { randomUUID } from 'crypto';
@@ -26,23 +37,52 @@ import { mkdir, readFile, rm, writeFile } from 'fs/promises';
 import path from 'path';
 import type { Announcement, AnnouncementMedia } from './announcements';
 import { ANNOUNCEMENT_LIMITS } from './announcements';
+import {
+  blobDelete,
+  blobGetBinary,
+  blobPutBinary,
+  isBlobConfigured,
+  remoteGet,
+  remoteMode,
+  remoteSet,
+  type RemoteMode,
+} from './remote-store';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 const DB_FILE = path.join(DATA_DIR, 'announcements.json');
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
+const KV_KEY = 'dr:announcements:list';
+const MEDIA_BLOB_PREFIX = 'dr/announcements/media/';
 
 /* ============================== CACHE / FALLBACK ============================== */
 
-/** Cache do último estado conhecido (fonte p/ fallback de escrita). */
+/** Último estado conhecido da lista nesta instância. */
 let memoryList: Announcement[] = [];
-/** Binários recebidos quando o disco não está gravável (Vercel). */
+/**
+ * True quando memoryList já reflete um estado real (carregado do
+ * remoto/arquivo ou salvo pelo painel). Com isso, o seed do repo
+ * nunca mais sobrescreve a memória.
+ */
+let stateLoaded = false;
+/** Onde a última gravação da lista foi parar (null = ainda não gravou). */
+let lastSaveMode: RemoteMode | 'arquivo' | 'memoria' | null = null;
+/** True quando alguma mídia caiu só na memória (risco continua até restart). */
+let mediaDegradedToMemory = false;
+/** Binários recebidos quando não há Blob nem disco gravável. */
 const memoryMedia = new Map<string, { buf: Buffer; ext: string }>();
-/** True quando pelo menos um write caiu na memória nesta instância. */
-let memoryOnly = false;
 
-/** Onde os avisos estão sendo gravados agora. */
-export function persistenceMode(): 'arquivo' | 'memoria' {
-  return memoryOnly ? 'memoria' : 'arquivo';
+export type AnnouncementsPersistenceMode = RemoteMode | 'arquivo' | 'memoria';
+
+/** Onde os avisos estão sendo gravados agora (diagnóstico p/ painel). */
+export function persistenceMode(): AnnouncementsPersistenceMode {
+  if (mediaDegradedToMemory || lastSaveMode === 'memoria') return 'memoria';
+  if (lastSaveMode) return lastSaveMode;
+  const remote = remoteMode();
+  if (remote !== 'nenhum') return remote;
+  // Sem storage remoto na Vercel o disco é somente leitura: o destino
+  // real será a memória, e o painel deve saber disso desde o início.
+  if (process.env.VERCEL) return 'memoria';
+  return 'arquivo';
 }
 
 /* ============================== LISTA ============================== */
@@ -80,37 +120,90 @@ function coerce(raw: unknown): Announcement | null {
   };
 }
 
-/**
- * Lista todos os avisos (ativos + rascunhos), mais recentes primeiro.
- * Nunca lança: disco ausente → []; JSON corrompido → []; erro grave →
- * cache em memória da instância.
- */
-export async function listAnnouncements(): Promise<Announcement[]> {
+function coerceList(raw: unknown): Announcement[] | null {
+  if (!Array.isArray(raw)) return null;
+  return raw
+    .map(coerce)
+    .filter((a): a is Announcement => a !== null)
+    .slice(0, ANNOUNCEMENT_LIMITS.maxItems);
+}
+
+/** Lê o seed/arquivo local; null quando ausente ou corrompido. */
+async function readFileList(): Promise<Announcement[] | null> {
   try {
     const raw = await readFile(DB_FILE, 'utf8');
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) throw new Error('formato inválido');
-    memoryList = parsed
-      .map(coerce)
-      .filter((a): a is Announcement => a !== null);
-    return memoryList;
+    return coerceList(JSON.parse(raw) as unknown);
   } catch {
-    // ENOENT (primeira execução) ou ambiente de leitura com falha:
-    // devolve o que houver em memória (começa vazio).
+    return null;
+  }
+}
+
+/**
+ * Lista todos os avisos (ativos + rascunhos), mais recentes primeiro.
+ * Nunca lança. Ordem: remoto → memória já conhecida → seed do arquivo.
+ * O seed só entra quando não há estado nenhum; ele nunca apaga aviso
+ * criado nesta instância nem o que está no remoto.
+ */
+export async function listAnnouncements(): Promise<Announcement[]> {
+  if (remoteMode() !== 'nenhum') {
+    const raw = await remoteGet(KV_KEY);
+    if (raw) {
+      try {
+        const list = coerceList(JSON.parse(raw) as unknown);
+        if (list) {
+          memoryList = list;
+          stateLoaded = true;
+          return memoryList;
+        }
+      } catch {
+        /* JSON corrompido no remoto → memória/seed abaixo */
+      }
+    }
+    // Remoto vazio (ou ilegível): estado já conhecido vence o seed.
+    if (stateLoaded) return memoryList;
+    const seed = await readFileList();
+    memoryList = seed ?? [];
+    stateLoaded = true;
     return memoryList;
   }
+
+  // Sem remoto: se a última gravação caiu na memória, ela é a verdade
+  // desta instância — reler o arquivo (seed `[]` na Vercel) apagaria
+  // o aviso recém-criado (bug A3).
+  if (lastSaveMode === 'memoria' && stateLoaded) return memoryList;
+
+  const fromFile = await readFileList();
+  if (fromFile) {
+    memoryList = fromFile;
+    stateLoaded = true;
+    return memoryList;
+  }
+  return memoryList;
 }
 
 /** Persiste a lista inteira (read-modify-write por ação do painel). */
 export async function saveAnnouncements(list: Announcement[]): Promise<void> {
   const trimmed = list.slice(0, ANNOUNCEMENT_LIMITS.maxItems);
   memoryList = trimmed;
+  stateLoaded = true;
+  const json = JSON.stringify(trimmed, null, 2);
+
+  if (remoteMode() !== 'nenhum') {
+    const ok = await remoteSet(KV_KEY, json);
+    if (ok) {
+      lastSaveMode = remoteMode();
+      return;
+    }
+    // Remoto falhou: tenta o arquivo antes de desistir para a memória.
+  }
   try {
     await mkdir(DATA_DIR, { recursive: true });
-    await writeFile(DB_FILE, JSON.stringify(trimmed, null, 2), 'utf8');
+    await writeFile(DB_FILE, json, 'utf8');
+    lastSaveMode = 'arquivo';
   } catch {
-    // Vercel (EROFS) ou qualquer falha de disco: segue em memória.
-    memoryOnly = true;
+    // Vercel (EROFS) ou qualquer falha de disco: segue em memória,
+    // e a listagem passa a respeitar a memória (não o seed).
+    lastSaveMode = 'memoria';
   }
 }
 
@@ -118,7 +211,7 @@ export async function saveAnnouncements(list: Announcement[]): Promise<void> {
 
 const EXT_RE = /^[a-z0-9]{1,8}$/;
 
-/** Nome seguro para o arquivo em disco: UUID + extensão validada. */
+/** Nome seguro para o arquivo: UUID + extensão validada. */
 function mediaFileName(ext: string): string {
   const safe = EXT_RE.test(ext) ? ext : 'bin';
   return `${randomUUID()}.${safe}`;
@@ -132,29 +225,35 @@ function mediaPath(key: string): string | null {
 
 /**
  * Grava um binário de mídia e devolve a chave pública dele.
- * Sem disco gravável → guarda em memória e sinaliza degradação.
+ * Ordem: Vercel Blob (persistente) → arquivo local → memória da
+ * instância (degradação sinalizada em persistenceMode()).
  */
 export async function saveMedia(
   buf: Buffer,
   ext: string,
 ): Promise<string> {
   const fileName = mediaFileName(ext);
+  if (isBlobConfigured()) {
+    const ok = await blobPutBinary(MEDIA_BLOB_PREFIX + fileName, buf);
+    if (ok) return fileName;
+  }
   try {
     await mkdir(MEDIA_DIR, { recursive: true });
     await writeFile(path.join(MEDIA_DIR, fileName), buf);
     return fileName;
   } catch {
-    memoryOnly = true;
+    mediaDegradedToMemory = true;
     memoryMedia.set(fileName, { buf, ext: EXT_RE.test(ext) ? ext : 'bin' });
     return fileName;
   }
 }
 
-/** Remove um binário (arquivo + fallback em memória). Erros ignorados. */
+/** Remove um binário (memória + Blob + arquivo). Erros ignorados. */
 export async function deleteMedia(key: string): Promise<void> {
   memoryMedia.delete(key);
   const p = mediaPath(key);
   if (!p) return;
+  await blobDelete(MEDIA_BLOB_PREFIX + path.basename(key));
   try {
     await rm(p, { force: true });
   } catch {
@@ -163,7 +262,7 @@ export async function deleteMedia(key: string): Promise<void> {
 }
 
 /**
- * Lê um binário por chave. Ordem: arquivo em disco → fallback em memória.
+ * Lê um binário por chave. Ordem: memória → Blob → arquivo local.
  * Devolve null quando a chave é inválida ou o binário sumiu.
  */
 export async function getMedia(
@@ -172,11 +271,14 @@ export async function getMedia(
   const p = mediaPath(key);
   if (!p) return null;
   const ext = key.split('.').pop() ?? 'bin';
+  const mem = memoryMedia.get(key);
+  if (mem) return mem;
+  const fromBlob = await blobGetBinary(MEDIA_BLOB_PREFIX + path.basename(key));
+  if (fromBlob) return { buf: fromBlob, ext };
   try {
     const buf = await readFile(p);
     return { buf, ext };
   } catch {
-    const mem = memoryMedia.get(key);
-    return mem ?? null;
+    return null;
   }
 }

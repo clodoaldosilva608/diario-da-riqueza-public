@@ -147,6 +147,28 @@ export function financeScore(input: ScoreInput): ScoreResult {
 
 /* ============================== AGREGAÇÕES DO MÊS ============================== */
 
+/**
+ * Percentuais inteiros somando exatamente 100 (método do maior resto).
+ * O round ingênuo de cada fatia somava 99/101 na tela do Painel.
+ * Valores <= 0 ou lista vazia devolvem zeros (nada a distribuir).
+ */
+export function roundedPercents(values: number[]): number[] {
+  const total = values.reduce((s, v) => s + Math.max(0, v), 0);
+  if (values.length === 0 || total <= 0) return values.map(() => 0);
+  const exact = values.map((v) => (Math.max(0, v) / total) * 100);
+  const out = exact.map((v) => Math.floor(v));
+  let rest = 100 - out.reduce((s, v) => s + v, 0);
+  const byRemainder = exact
+    .map((v, i) => ({ i, rem: v - Math.floor(v) }))
+    .sort((a, b) => b.rem - a.rem || a.i - b.i);
+  for (const { i } of byRemainder) {
+    if (rest <= 0) break;
+    out[i] += 1;
+    rest -= 1;
+  }
+  return out;
+}
+
 export interface MonthSlice {
   category: string;
   total: number;

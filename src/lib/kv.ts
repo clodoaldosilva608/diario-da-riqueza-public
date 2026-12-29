@@ -10,6 +10,15 @@ import 'server-only';
  *
  * Sem as env vars configuradas, isKVConfigured() === false e cada store
  * usa seu fallback local (arquivo → memória) com degradação honesta.
+ *
+ * Formato da chamada (API REST do Upstash): POST na URL base com o
+ * comando como array JSON no corpo — ["SET", chave, valor],
+ * ["GET", chave], ["DEL", chave] — e Authorization: Bearer <token>.
+ * A versão anterior mandava o valor DUPLICADO (no path
+ * /set/<chave>/<valor> E no body), formato não documentado que, além
+ * de incerto, colocava valores grandes (cofre de sync de até 5 MB)
+ * dentro da URL. O valor ARMAZENADO não muda de formato (continua a
+ * mesma string), então valores gravados antes continuam legíveis.
  */
 
 const REST_URL = process.env.KV_REST_API_URL;
@@ -26,14 +35,13 @@ interface UpstashResponse<T> {
 
 async function call<T>(command: string, ...args: string[]): Promise<T | null> {
   if (!isKVConfigured()) return null;
-  const url = `${REST_URL!.replace(/\/$/, '')}/${command}${args.length ? '/' + args.map(encodeURIComponent).join('/') : ''}`;
-  const res = await fetch(url, {
+  const res = await fetch(REST_URL!.replace(/\/$/, ''), {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${REST_TOKEN!}`,
-      'Content-Type': 'text/plain',
+      'Content-Type': 'application/json',
     },
-    body: args.length > 1 ? args[1] : undefined,
+    body: JSON.stringify([command.toUpperCase(), ...args]),
     cache: 'no-store',
   });
   if (!res.ok) throw new Error(`KV ${command} falhou: ${res.status}`);

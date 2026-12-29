@@ -18,7 +18,7 @@ import 'server-only';
  * aleatório por store) e a listagem exige o token de escrita.
  */
 
-import { head, put } from '@vercel/blob';
+import { del, head, put } from '@vercel/blob';
 import { kvGet, kvSet, isKVConfigured } from './kv';
 
 const BLOB_TOKEN = process.env.BLOB_READ_WRITE_TOKEN;
@@ -29,6 +29,11 @@ export function remoteMode(): RemoteMode {
   if (isKVConfigured()) return 'kv';
   if (BLOB_TOKEN) return 'blob';
   return 'nenhum';
+}
+
+/** Vercel Blob configurado? (mídia binária só persiste de verdade aqui) */
+export function isBlobConfigured(): boolean {
+  return Boolean(BLOB_TOKEN);
 }
 
 /** Pathnames do Blob só aceitam [a-zA-Z0-9/_-] — chaves de KV usam ':'; converte. */
@@ -69,4 +74,58 @@ export async function remoteSet(key: string, value: string): Promise<boolean> {
     }
   }
   return false;
+}
+
+/* ============================ BINÁRIOS (Blob) ============================ *
+ * Mídia (imagem/anexo de aviso) não cabe bem como string no KV (base64
+ * infla ~33% e esbarra em limite de valor), então binário persiste só
+ * no Vercel Blob, por pathname próprio. Sem Blob, quem chama decide o
+ * fallback (arquivo → memória) e sinaliza a degradação — nunca finge.
+ * O contentType gravado é octet-stream de propósito: quem serve o
+ * arquivo é a rota da aplicação, com a política de tipo/disposição
+ * dela; a URL do blob (UUID não-adivinhável) não deve renderizar nada
+ * por conta própria.
+ */
+
+/** Grava um binário no Blob. Retorna false sem Blob ou em falha. */
+export async function blobPutBinary(
+  pathname: string,
+  buf: Buffer,
+): Promise<boolean> {
+  if (!BLOB_TOKEN) return false;
+  try {
+    await put(pathname, buf, {
+      access: 'public',
+      addRandomSuffix: false,
+      allowOverwrite: true,
+      contentType: 'application/octet-stream',
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Lê um binário do Blob. null sem Blob, ausente ou em falha. */
+export async function blobGetBinary(pathname: string): Promise<Buffer | null> {
+  if (!BLOB_TOKEN) return null;
+  try {
+    const meta = await head(pathname);
+    if (!meta) return null;
+    const res = await fetch(meta.downloadUrl ?? meta.url, { cache: 'no-store' });
+    if (!res.ok) return null;
+    return Buffer.from(await res.arrayBuffer());
+  } catch {
+    return null;
+  }
+}
+
+/** Remove um binário do Blob (best-effort; erros ignorados). */
+export async function blobDelete(pathname: string): Promise<void> {
+  if (!BLOB_TOKEN) return;
+  try {
+    await del(pathname);
+  } catch {
+    /* já ausente / falha remota: ok */
+  }
 }

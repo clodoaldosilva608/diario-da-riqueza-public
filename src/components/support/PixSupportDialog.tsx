@@ -29,7 +29,8 @@ import {
   PIX_SUPPORT_INTRO, PROJECT_NAME,
 } from '@/lib/contact';
 import {
-  CAKTO_FOUNDER_CHECKOUT_URL, CAKTO_FOUNDER_PRICE, CAKTO_TIERS, tierCheckoutUrl,
+  CAKTO_FOUNDER_CHECKOUT_URL, CAKTO_FOUNDER_PRICE, CAKTO_TIERS,
+  caktoFeeNote, formatPriceBRL, caktoCheckoutTotal, tierCheckoutUrl,
 } from '@/lib/cakto';
 import { copyText } from '@/lib/clipboard';
 import pixQrSrc from './pix-qr.svg';
@@ -152,6 +153,14 @@ export function PixSupportDialog({
               <ExternalLink className="h-4 w-4 opacity-70" aria-hidden="true" />
             </a>
           </Button>
+          <p className="text-[11px] leading-relaxed text-muted-foreground">
+            No checkout da Cakto soma uma taxa de R$ 0,99 por cobrança:{' '}
+            {CAKTO_TIERS.map((t) => `${formatPriceBRL(t.amount)} → ${formatPriceBRL(caktoCheckoutTotal(t.amount))}`).join(' · ')}
+            {' '}· Fundador {formatPriceBRL(CAKTO_FOUNDER_PRICE)} →{' '}
+            {formatPriceBRL(caktoCheckoutTotal(CAKTO_FOUNDER_PRICE))}/mês
+            ({caktoFeeNote(CAKTO_FOUNDER_PRICE)}). O Pix direto abaixo não
+            tem essa taxa.
+          </p>
         </div>
 
         <div className="flex items-center gap-3">
@@ -179,7 +188,7 @@ export function PixSupportDialog({
               />
             </div>
             <p className="mt-2 text-center text-xs text-muted-foreground">
-              Escaneie o QR Code no app do banco — valor livre, você escolhe
+              Escaneie o QR Code no app do banco — valor livre, você escolhe, sem taxa de plataforma
             </p>
           </div>
 

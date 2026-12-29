@@ -18,9 +18,9 @@
  */
 
 import {
-  CAKTO_PRODUCT_FOUNDER_ID, FounderEntry, formatSince,
+  FounderEntry, compareFounderChronology, formatSince,
   formatSupporterName, founderEligible, caktoProductIdOf, isDrProductId,
-  isDrProductName,
+  isDrProductName, isFounderProduct,
 } from './cakto';
 
 const CAKTO_API_BASE = 'https://api.cakto.com.br';
@@ -28,10 +28,40 @@ const CAKTO_API_BASE = 'https://api.cakto.com.br';
 /** Cache em memória por instância (chave → {valor, expiraEm, staleAt}) */
 type CacheEntry = { value: unknown; staleAt: number; expiresAt: number };
 const cache = new Map<string, CacheEntry>();
+/** Revalidações em andamento por chave (dedupe de rajadas). */
+const inFlight = new Map<string, Promise<unknown>>();
 
 /**
- * Executa `fn` com cache TTL. Entre `staleAt` e `expiresAt` serve o valor
- * velho e dispara atualização em background (SWR simplificado).
+ * Executa `fn` uma única vez por chave enquanto ela estiver em voo:
+ * chamadas concorrentes (ou revalidações de fundo repetidas) dividem
+ * a mesma promise em vez de martelar a API da Cakto (auditoria M6).
+ */
+function revalidate<T>(
+  key: string,
+  ttlMs: number,
+  staleMs: number,
+  fn: () => Promise<T>,
+): Promise<T> {
+  const existing = inFlight.get(key) as Promise<T> | undefined;
+  if (existing) return existing;
+  const promise = fn()
+    .then((value) => {
+      const now = Date.now();
+      cache.set(key, { value, staleAt: now + ttlMs, expiresAt: now + staleMs });
+      return value;
+    })
+    .finally(() => {
+      if (inFlight.get(key) === promise) inFlight.delete(key);
+    });
+  inFlight.set(key, promise);
+  return promise;
+}
+
+/**
+ * Executa `fn` com cache TTL. Até `staleAt` serve o valor fresco;
+ * entre `staleAt` e `expiresAt` serve o valor velho e revalida em
+ * background (SWR simplificado, com dedupe); depois de `expiresAt`
+ * aguarda a revalidação (também deduplicada entre concorrentes).
  */
 export async function cached<T>(
   key: string,
@@ -41,19 +71,13 @@ export async function cached<T>(
 ): Promise<T> {
   const now = Date.now();
   const hit = cache.get(key);
-  if (hit && hit.expiresAt > now) return hit.value as T;
-  if (hit && hit.staleAt > now) {
+  if (hit && hit.staleAt > now) return hit.value as T;
+  if (hit && hit.expiresAt > now) {
     // serve stale + revalida em background (não bloqueia resposta)
-    void fn().then((v) => {
-      cache.set(key, {
-        value: v, staleAt: now + ttlMs, expiresAt: now + staleMs,
-      });
-    }).catch(() => {/* mantém stale */ });
+    void revalidate(key, ttlMs, staleMs, fn).catch(() => {/* mantém stale */ });
     return hit.value as T;
   }
-  const value = await fn();
-  cache.set(key, { value, staleAt: now + ttlMs, expiresAt: now + staleMs });
-  return value;
+  return revalidate(key, ttlMs, staleMs, fn);
 }
 
 /* ============================== TOKEN ============================== */
@@ -65,6 +89,8 @@ interface TokenInfo {
 }
 
 let tokenCache: TokenInfo | null = null;
+/** Renovação de token em andamento (dedupe de rajadas no cold start). */
+let tokenInFlight: Promise<string> | null = null;
 
 /** Credenciais configuradas neste ambiente (server-side)? */
 export function caktoConfigured(): boolean {
@@ -82,6 +108,14 @@ export async function caktoToken(): Promise<string> {
   if (tokenCache && tokenCache.fetchedAt + tokenCache.expires_in * 900 > now) {
     return tokenCache.access_token;
   }
+  if (tokenInFlight) return tokenInFlight;
+  tokenInFlight = fetchCaktoToken(now).finally(() => {
+    tokenInFlight = null;
+  });
+  return tokenInFlight;
+}
+
+async function fetchCaktoToken(now: number): Promise<string> {
   const res = await fetch(`${CAKTO_API_BASE}/public_api/token/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -182,7 +216,8 @@ async function caktoList<T>(
 export interface CaktoSubscription {
   id: string;
   status: string;
-  product?: string;
+  /** UUID string ou objeto {id, name}, conforme o endpoint da Cakto */
+  product?: string | { id?: string; name?: string };
   offer?: string;
   customer?: string | { id?: string; name?: string };
   current_period?: number;
@@ -233,11 +268,11 @@ export async function getFounders(now: number): Promise<FounderEntry[]> {
     if (!next.hasMore) break;
   }
 
-  const founderSubs = subs.filter(
-    (s) => (s.product ?? '') === CAKTO_PRODUCT_FOUNDER_ID,
-  );
+  // product pode vir como objeto {id, name}: comparar direto com o ID
+  // esvaziava o mural real (auditoria M4/M5).
+  const founderSubs = subs.filter((s) => isFounderProduct(s.product));
 
-  const entries: FounderEntry[] = [];
+  const entries: Array<{ entry: FounderEntry; createdAtMs: number }> = [];
   for (const s of founderSubs) {
     const updatedAtRaw = s.updatedAt ?? s.updated_at ?? null;
     const updatedAt = updatedAtRaw ? Date.parse(updatedAtRaw) : null;
@@ -268,17 +303,29 @@ export async function getFounders(now: number): Promise<FounderEntry[]> {
       }
     }
     const createdAtRaw = s.createdAt ?? s.created_at ?? updatedAtRaw;
-    const createdAt = createdAtRaw ? Date.parse(createdAtRaw) : now;
+    const parsedCreatedAt = createdAtRaw ? Date.parse(createdAtRaw) : now;
+    const createdAtMs = Number.isNaN(parsedCreatedAt) ? now : parsedCreatedAt;
     entries.push({
-      name: formatSupporterName(fullName),
-      since: formatSince(Number.isNaN(createdAt) ? now : createdAt),
-      period: typeof s.current_period === 'number' ? s.current_period : 1,
-      pending: s.status === 'late',
+      createdAtMs,
+      entry: {
+        name: formatSupporterName(fullName),
+        since: formatSince(createdAtMs),
+        period: typeof s.current_period === 'number' ? s.current_period : 1,
+        pending: s.status === 'late',
+      },
     });
   }
 
-  // Mais antigos primeiro (orgulho de quem entrou cedo)
-  return entries.sort((a, b) => a.since.localeCompare(b.since) || a.period - b.period);
+  // Mais antigos primeiro (orgulho de quem entrou cedo), pelo
+  // timestamp real — ordenar pela string "abr/2026" é alfabético.
+  return entries
+    .sort((a, b) =>
+      compareFounderChronology(
+        { createdAtMs: a.createdAtMs, period: a.entry.period },
+        { createdAtMs: b.createdAtMs, period: b.entry.period },
+      ),
+    )
+    .map(({ entry }) => entry);
 }
 
 /* ============================== ORDERS / CLIENTES / BALANCE ============================== */
@@ -426,7 +473,7 @@ export function isDrOrder(o: CaktoOrder): boolean {
 
 /** Assinatura pertence a um produto do projeto? */
 export function isDrSubscription(s: CaktoSubscription): boolean {
-  return isDrProductId(s.product);
+  return isDrProductId(caktoProductIdOf(s.product));
 }
 
 /** Webhook vinculado ao projeto? (global sem `products` OU cita produto DR) */

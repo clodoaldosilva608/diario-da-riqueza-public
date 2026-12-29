@@ -214,7 +214,7 @@ export function Onboarding() {
                     </Label>
                     <Input
                       id="ob-date"
-                      type="date"
+                      type="date" lang="pt-BR"
                       value={targetDate}
                       onChange={(e) => setTargetDate(e.target.value)}
                     />

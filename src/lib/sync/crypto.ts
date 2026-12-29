@@ -10,6 +10,8 @@
  * Tudo via WebCrypto nativo — zero dependências.
  */
 
+import { VAULT_ALPHABET } from './validation';
+
 const PBKDF2_ITERATIONS = 250_000;
 
 async function deriveKey(passphrase: string, salt: string): Promise<CryptoKey> {
@@ -90,20 +92,28 @@ export async function decryptFromVault<T = unknown>(
   return JSON.parse(new TextDecoder().decode(plain)) as T;
 }
 
+export { isValidVaultId } from './validation';
+
 /**
  * Código de cofre legível: DR-XXXX-XXXX-XXXX (sem caracteres ambíguos
  * 0/O/1/I/L) — digitável entre dispositivos.
+ *
+ * Sorteio sem viés de módulo (auditoria B7): o alfabeto tem 31
+ * símbolos e 256 não é múltiplo de 31, então `byte % 31` favorecia os
+ * primeiros símbolos. Rejection sampling: descarta bytes ≥ 248
+ * (maior múltiplo de 31 que cabe num byte) e sorteia de novo.
+ * Formato/alfabeto inalterados — códigos já emitidos seguem válidos.
  */
 export function generateVaultId(): string {
-  const alphabet = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
-  const pick = () =>
-    Array.from(
-      crypto.getRandomValues(new Uint8Array(4)),
-      (n) => alphabet[n % alphabet.length],
-    ).join('');
-  return `DR-${pick()}-${pick()}-${pick()}`;
-}
-
-export function isValidVaultId(code: string): boolean {
-  return /^DR-[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/.test(code.trim().toUpperCase());
+  const limit = 256 - (256 % VAULT_ALPHABET.length); // 248 p/ 31 símbolos
+  const chars: string[] = [];
+  while (chars.length < 12) {
+    for (const byte of crypto.getRandomValues(new Uint8Array(16))) {
+      if (byte >= limit) continue;
+      chars.push(VAULT_ALPHABET[byte % VAULT_ALPHABET.length]);
+      if (chars.length === 12) break;
+    }
+  }
+  const code = chars.join('');
+  return `DR-${code.slice(0, 4)}-${code.slice(4, 8)}-${code.slice(8, 12)}`;
 }

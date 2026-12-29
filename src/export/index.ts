@@ -3,9 +3,8 @@
  * preferencialmente na pasta do usuário (/Exportacoes), com fallback download.
  */
 
-import { generatePDF } from './pdf';
-import { generateDocx } from './docx';
-import { generateXLSX, xlsxToBlob } from './xlsx';
+// jsPDF/XLSX/docx são pesados: import dinâmico só no formato escolhido,
+// para não pesar o bundle inicial da landing/app.
 import { generateMarkdown } from './markdown';
 import { buildPayload, type ExportScope } from './payload';
 import { saveToFolder, buildFileName, downloadFile } from '@/filesystem';
@@ -46,16 +45,21 @@ export async function exportData(
   let blob: Blob;
   switch (format) {
     case 'pdf': {
+      const { generatePDF } = await import('./pdf');
       const doc = generatePDF(payload, withCover);
       blob = doc.output('blob');
       break;
     }
-    case 'docx':
+    case 'docx': {
+      const { generateDocx } = await import('./docx');
       blob = await generateDocx(payload);
       break;
-    case 'xlsx':
+    }
+    case 'xlsx': {
+      const { generateXLSX, xlsxToBlob } = await import('./xlsx');
       blob = xlsxToBlob(generateXLSX(payload));
       break;
+    }
     case 'md':
       blob = new Blob([generateMarkdown(payload)], { type: MIME.md });
       break;

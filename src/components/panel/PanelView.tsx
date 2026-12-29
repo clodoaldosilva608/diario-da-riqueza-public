@@ -29,8 +29,7 @@ import { useProfile, useBudget, useEntries, useAvailableYears } from '@/hooks/us
 import { updateProfile } from '@/db/actions';
 import { formatBRL, formatCompactBRL, MONTH_NAMES } from '@/lib/format';
 import {
-  categoryNature, dailyAllowance, financeScore, monthPhase, panelMonthData,
-} from '@/lib/panel';
+  categoryNature, dailyAllowance, financeScore, monthPhase, panelMonthData, roundedPercents } from '@/lib/panel';
 import { NATURE_LABELS, type CategoryNature } from '@/types';
 import { cn } from '@/lib/utils';
 import { PanelCharacter } from './PanelCharacter';
@@ -179,6 +178,14 @@ export function PanelView() {
     const rest = data.byCategory.slice(9).reduce((s, c) => s + c.total, 0);
     return rest > 0 ? [...top, { category: 'Outros', total: rest, pct: (rest / Math.max(1, data.expense)) * 100 }] : top;
   }, [data]);
+
+  // Percentuais exibidos somam 100 (maior resto), não 99/101 do round solto.
+  const categoryPcts = roundedPercents(data.byCategory.map((c) => c.total));
+  const naturePcts = roundedPercents(data.byNature.map((n) => n.total));
+  const accountPcts = roundedPercents([
+    ...data.byAccount.map((a) => a.total),
+    Math.max(0, data.expense - data.byAccount.reduce((s, a) => s + a.total, 0)),
+  ]);
 
   const toneClasses = {
     prosperous: 'border-emerald-wealth/30 bg-emerald-wealth/8 text-emerald-wealth',
@@ -396,7 +403,7 @@ export function PanelView() {
                     <li key={c.category} className="flex items-center gap-2 text-sm">
                       <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: CAT_COLORS[i % CAT_COLORS.length] }} />
                       <span className="min-w-0 flex-1 truncate">{c.category}</span>
-                      <span className="tabular-nums text-muted-foreground">{Math.round(c.pct)}%</span>
+                      <span className="tabular-nums text-muted-foreground">{categoryPcts[i]}%</span>
                       <span className="w-24 shrink-0 text-right font-semibold tabular-nums">{formatBRL(c.total)}</span>
                     </li>
                   ))}
@@ -505,7 +512,7 @@ export function PanelView() {
                         data={data.byNature} dataKey="total" nameKey="nature"
                         innerRadius="58%" outerRadius="85%" paddingAngle={2} strokeWidth={0}
                       >
-                        {data.byNature.map((n) => (
+                        {data.byNature.map((n, i) => (
                           <Cell key={n.nature} fill={NATURE_COLORS[n.nature]} />
                         ))}
                       </Pie>
@@ -522,12 +529,12 @@ export function PanelView() {
                   </div>
                 </div>
                 <ul className="min-w-0 flex-1 space-y-2.5">
-                  {data.byNature.map((n) => (
+                  {data.byNature.map((n, i) => (
                     <li key={n.nature} className="rounded-xl border border-border p-3">
                       <div className="flex items-center gap-2">
                         <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: NATURE_COLORS[n.nature] }} />
                         <span className="min-w-0 flex-1 truncate text-sm font-semibold">{NATURE_LABELS[n.nature]}</span>
-                        <span className="text-xs tabular-nums text-muted-foreground">{Math.round(n.pct)}%</span>
+                        <span className="text-xs tabular-nums text-muted-foreground">{naturePcts[i]}%</span>
                         <span className="text-sm font-bold tabular-nums">{formatBRL(n.total)}</span>
                       </div>
                       <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
@@ -641,7 +648,7 @@ export function PanelView() {
                   <li key={a.category} className="flex items-center gap-2 text-sm">
                     <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: CAT_COLORS[(i + 3) % CAT_COLORS.length] }} />
                     <span className="min-w-0 flex-1 truncate">{a.category}</span>
-                    <span className="tabular-nums text-muted-foreground">{Math.round(a.pct)}%</span>
+                    <span className="tabular-nums text-muted-foreground">{accountPcts[i]}%</span>
                     <span className="w-24 shrink-0 text-right font-semibold tabular-nums">{formatBRL(a.total)}</span>
                   </li>
                 ))}

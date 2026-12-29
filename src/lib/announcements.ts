@@ -7,13 +7,15 @@
  * (o acesso a disco fica em announcements-store.ts, server-only).
  *
  * Mídia (imagem/arquivo) NUNCA vai inline no JSON: o binário é gravado
- * em data/media/<chave> e o aviso guarda só a referência (key/name/size).
- * O cliente monta a URL com mediaUrl() → /api/announcements/media?k=…
+ * pela store (Vercel Blob, arquivo local ou memória — ver
+ * announcements-store.ts) e o aviso guarda só a referência
+ * (key/name/size). O cliente monta a URL com mediaUrl() →
+ * /api/announcements/media?k=…
  */
 
 /** Referência a um arquivo publicado junto do aviso (imagem ou anexo). */
 export interface AnnouncementMedia {
-  /** Chave do binário em data/media (UUID + extensão, ex.: "ab12….png") */
+  /** Chave do binário na store de mídia (UUID + extensão, ex.: "ab12….png") */
   key: string;
   /** Nome original do arquivo (sanitizado), usado no download/exibição */
   name: string;
@@ -21,7 +23,7 @@ export interface AnnouncementMedia {
   size: number;
 }
 
-/** Aviso completo, como persistido em data/announcements.json. */
+/** Aviso completo, como persistido pela store (remoto/arquivo/memória). */
 export interface Announcement {
   id: string;
   title: string;
