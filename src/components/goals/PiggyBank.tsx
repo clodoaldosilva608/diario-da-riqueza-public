@@ -194,7 +194,7 @@ export function PiggyBankSection({ dream }: { dream: Dream }) {
               <Label htmlFor="deposit-date">Data</Label>
               <Input
                 id="deposit-date"
-                type="date"
+                type="date" lang="pt-BR"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
               />

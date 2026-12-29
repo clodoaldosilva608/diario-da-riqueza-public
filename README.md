@@ -56,6 +56,16 @@ push (Web Push/VAPID) e sincronização opcional. Sem essas variáveis, esses
 recursos ficam desligados de forma segura (fail-closed) e o diário continua
 funcionando localmente.
 
+Segurança desses recursos: a sincronização guarda só o envelope cifrado
+(AES-GCM, senha nunca sai do dispositivo) identificado pelo código do cofre
+`DR-XXXX-XXXX-XXXX` — trate o código como senha: quem o tiver baixa o blob
+cifrado (sem a senha não lê nada) e pode sobrescrevê-lo; há validação
+estrita, rate-limit por IP e teto global de cofres. Inscrições push só são
+aceitas de serviços de push conhecidos (FCM/Mozilla/Apple/WNS), com teto que
+recusa novos sem expulsar inscritos, e o cancelamento exige a chave da
+própria inscrição. A sessão do `/admin` expira em até 8h, é revogada no
+logout e pode ser invalidada em massa trocando `ADMIN_SESSION_EPOCH`.
+
 ### O que o app não faz
 
 Não é banco, corretora nem consultoria financeira: não movimenta dinheiro,
@@ -95,7 +105,9 @@ bun run dev                  # http://localhost:3000
 
 # 4. Qualidade e produção
 bun run lint
+bun run typecheck
 bun test
+bun scripts/test_cakto.ts   # + test_contact/test_founders_wall/test_obsidian
 bun run build
 bun run start
 ```
@@ -106,12 +118,12 @@ local. As variáveis abaixo ligam apenas os recursos opcionais de servidor:
 | Variável | Para quê |
 | --- | --- |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_SESSION_SECRET` | Login do painel `/admin` (operador único) |
+| `ADMIN_SESSION_TTL_HOURS`, `ADMIN_SESSION_EPOCH` | (Opcionais) TTL da sessão admin 1–8h; trocar o epoch revoga todas as sessões |
 | `CAKTO_CLIENT_ID`, `CAKTO_CLIENT_SECRET`, `CAKTO_WEBHOOK_TOKEN` | Apoio via Cakto e Mural dos Fundadores |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Notificações push |
 | `CRON_SECRET` | Rota agendada de push (`vercel.json`) |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Armazenamento KV (sincronização/push) |
 | `BLOB_READ_WRITE_TOKEN` | Armazenamento de mídia (Vercel Blob) |
-| `DATABASE_URL` | Prisma (legado do template; o núcleo usa IndexedDB) |
 
 ## Estrutura
 
@@ -128,21 +140,28 @@ src/
 ├── obsidian/     # Integração com vault do Obsidian
 ├── stores/       # Zustand
 └── types/        # Tipos centrais
-public/           # Service worker, robots.txt, logo
+public/           # Service worker, robots.txt, logo, icons/ e marketing/ (PNG)
 marketing/        # Artes de divulgação em SVG (fonte editável)
-scripts/          # Testes manuais executáveis com Bun (cakto, contato…)
+scripts/          # Testes executáveis com Bun + generate-assets.ts
 data/             # Seed do portal de notícias (announcements.json)
 ```
 
 ## Assets binários
 
-Este espelho público nasceu de um snapshot de texto: ícones PNG do PWA
-(`public/icons/`), artes PNG de divulgação (`public/marketing/`), imagem
-Open Graph (`src/app/opengraph-image.png`) e o banner não estão versionados
-aqui ainda — o QR Code Pix foi convertido para SVG
-(`src/components/support/pix-qr.svg`). O app compila e o núcleo funciona sem
-eles; contribuições que restaurem esses assets (a partir das fontes SVG em
-`marketing/images/` e `public/logo.svg`) são bem-vindas.
+Versionados e regeneráveis a partir das fontes SVG (`public/logo.svg` e
+`marketing/images/*.svg`) com um comando:
+
+```bash
+bun run assets:generate   # scripts/generate-assets.ts (sharp + jszip)
+```
+
+Gera os ícones do PWA (`public/icons/icon-192.png`, `icon-512.png`,
+`icon-maskable-512.png`, `apple-touch-icon.png`), `src/app/icon.png`, a
+imagem Open Graph `src/app/opengraph-image.png` (1200×630), as 20 artes
+`public/marketing/<slug>.png` (1080×1080) e o kit
+`public/marketing/kit-divulgacao-diario-da-riqueza.zip` (PNGs +
+`legendas.md`). O QR Code Pix é SVG (`src/components/support/pix-qr.svg`).
+Ao trocar logo ou artes-fonte, rode o comando e commite os binários.
 
 ## Como contribuir
 

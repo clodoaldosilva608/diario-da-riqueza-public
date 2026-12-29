@@ -161,9 +161,9 @@ export const MARKETING_POSTS: MarketingPost[] = [
     slug: '15-mural-fundadores',
     label: 'Mural dos Fundadores',
     group: 'Comunidade & Apoio',
-    title: '75 nomes já fazem parte da história deste projeto 🏛️',
+    title: 'O Mural dos Fundadores está aberto 🏛️',
     body:
-      'O Mural dos Fundadores eterniza as pessoas que apoiaram o Diário da Riqueza desde o começo — e segue aberto para quem quiser fazer parte. Conheça o projeto, apoie e deixe o seu nome registrado.',
+      'O Mural dos Fundadores registra, com nome abreviado, quem apoia o Diário da Riqueza todo mês enquanto a assinatura estiver ativa. Conheça o projeto, apoie e deixe o seu nome registrado.',
     hashtags: ['#DiárioDaRiqueza', '#MuralDosFundadores', '#Comunidade', '#ApoieOProjeto'],
   },
   {
@@ -172,16 +172,16 @@ export const MARKETING_POSTS: MarketingPost[] = [
     group: 'Comunidade & Apoio',
     title: 'Um café que mantém um projeto de pé ☕',
     body:
-      'Com R$ 5 você apoia o Diário da Riqueza e ajuda a manter o app no ar: gratuito, sem anúncios e sem cadastro para todo mundo. Feito de forma independente, com muito carinho. Todo apoio conta — muito.',
+      'Com R$ 5 você apoia o Diário da Riqueza e ajuda a manter o app no ar: gratuito, sem anúncios e sem cadastro para todo mundo. No checkout da Cakto o total é R$ 5,99 (valor + taxa de R$ 0,99); via Pix direto, sem essa taxa. Todo apoio conta — muito.',
     hashtags: ['#DiárioDaRiqueza', '#ApoieOProjeto', '#Comunidade', '#Indie'],
   },
   {
     slug: '17-apoio-15',
     label: 'Apoio R$ 15',
     group: 'Comunidade & Apoio',
-    title: 'Quer entrar para a história? Por R$ 15 você entra. 📜',
+    title: 'Um apoio de R$ 15 que mantém o projeto de pé 📜',
     body:
-      'Quem apoia o Diário da Riqueza com R$ 15 ganha um lugar no Mural dos Fundadores: o nome fica eternizado dentro da aplicação, para sempre. Um apoio pequeno, uma marca permanente.',
+      'Quem apoia o Diário da Riqueza com R$ 15 ajuda a cobrir infraestrutura e ferramentas. No checkout da Cakto o total é R$ 15,99 (valor + taxa de R$ 0,99); via Pix direto, sem essa taxa.',
     hashtags: ['#DiárioDaRiqueza', '#MuralDosFundadores', '#ApoieOProjeto', '#Comunidade'],
   },
   {
@@ -190,17 +190,17 @@ export const MARKETING_POSTS: MarketingPost[] = [
     group: 'Comunidade & Apoio',
     title: 'R$ 50 que aceleram o projeto 🚀',
     body:
-      'Com R$ 50 de apoio, você entra em destaque no Mural dos Fundadores e ajuda a financiar as próximas funcionalidades do Diário da Riqueza. É o combustível que transforma ideias em recursos de verdade.',
+      'Com R$ 50 de apoio, você ajuda a financiar as próximas funcionalidades do Diário da Riqueza. No checkout da Cakto o total é R$ 50,99 (valor + taxa de R$ 0,99); via Pix direto, sem essa taxa.',
     hashtags: ['#DiárioDaRiqueza', '#ApoieOProjeto', '#MuralDosFundadores', '#Comunidade'],
   },
   {
     slug: '19-fundador-ouro',
     label: 'Fundador Ouro',
     group: 'Comunidade & Apoio',
-    title: 'Fundador Ouro: o seu nome eternizado no app 👑',
+    title: 'Apoiador Fundador: seu nome no mural do app 👑',
     body:
-      'Por R$ 9,90/mês você se torna Fundador Ouro do Diário da Riqueza: nome eternizado no Mural dos Fundadores, título exclusivo e o apoio que garante a evolução contínua do projeto. Vagas de fundador são para sempre.',
-    hashtags: ['#DiárioDaRiqueza', '#FundadorOuro', '#MuralDosFundadores', '#ApoieOProjeto'],
+      'Por R$ 9,90/mês (total de R$ 10,89/mês no checkout da Cakto, com a taxa de R$ 0,99) você se torna Apoiador Fundador do Diário da Riqueza: nome abreviado no Mural dos Fundadores enquanto a assinatura estiver ativa.',
+    hashtags: ['#DiárioDaRiqueza', '#ApoiadorFundador', '#MuralDosFundadores', '#ApoieOProjeto'],
   },
   {
     slug: '20-cta-final',

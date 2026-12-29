@@ -12,8 +12,10 @@ import { revalidatePath } from 'next/cache';
 import { randomUUID } from 'crypto';
 import {
   ADMIN_COOKIE, adminConfigured, checkCredentials, clearLoginFailures,
-  loginBlocked, registerLoginFailure, requireAdmin, sessionCookieOptions,
+  loginBlocked, registerLoginFailure, requireAdmin, revokeSessionValue,
+  sessionCookieOptions,
 } from '@/lib/admin-auth';
+import { clientIpFromHeaders } from '@/lib/rate-limit';
 import { cancelSubscription } from '@/lib/cakto-server';
 import {
   ANNOUNCEMENT_LIMITS, ANN_FORM_IDLE, type Announcement,
@@ -27,11 +29,7 @@ import {
 async function clientKey(): Promise<string> {
   const { headers } = await import('next/headers');
   const h = await headers();
-  return (
-    h.get('x-real-ip') ??
-    h.get('x-forwarded-for')?.split(',')[0]?.trim() ??
-    'desconhecido'
-  );
+  return clientIpFromHeaders(h);
 }
 
 /** Login do operador — form action da página /admin/login */
@@ -55,9 +53,10 @@ export async function loginAction(formData: FormData): Promise<void> {
   redirect('/admin');
 }
 
-/** Logout — remove o cookie de sessão */
+/** Logout — revoga a sessão (jti) e remove o cookie */
 export async function logoutAction(): Promise<void> {
   const store = await cookies();
+  await revokeSessionValue(store.get(ADMIN_COOKIE)?.value);
   store.delete(ADMIN_COOKIE);
   redirect('/admin/login');
 }

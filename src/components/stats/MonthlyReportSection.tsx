@@ -20,7 +20,6 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useBudget, useDreamDeposits, useEntries, useProfile, useStudies, useXpEvents } from '@/hooks/useData';
 import { buildMonthlyReport, reportMonthLabel } from '@/lib/report';
-import { downloadMonthlyReportPDF } from '@/export/monthly-report';
 import { formatBRL } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -319,7 +318,8 @@ export function MonthlyReportSection() {
         <div className="flex flex-wrap gap-2">
           <Button
             className="bg-gold text-black hover:bg-gold-light"
-            onClick={() => {
+            onClick={async () => {
+              const { downloadMonthlyReportPDF } = await import('@/export/monthly-report');
               downloadMonthlyReportPDF(report, profile?.name);
               toast.success('Relatório em PDF baixado!');
             }}

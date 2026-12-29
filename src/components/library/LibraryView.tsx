@@ -69,7 +69,7 @@ export function LibraryView() {
     <div className="space-y-5">
       <SectionHeader
         icon={LibraryBig}
-        title="Biblioteca de Estudos"
+        title="Trilha de estudos"
         subtitle="Finanças e Negócios — 30 minutos por dia constroem autoridade"
       />
 

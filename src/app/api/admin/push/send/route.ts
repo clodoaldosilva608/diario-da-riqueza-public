@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { isPushConfigured, sendToMany, type PushSubscriptionLike } from '@/lib/push';
-import { listSubscriptions, removeSubscription, pushPersistenceMode } from '@/lib/push-store';
-import { ADMIN_COOKIE, verifySessionValue } from '@/lib/admin-auth';
+import { listSubscriptions, removeSubscriptions, pushPersistenceMode } from '@/lib/push-store';
+import { ADMIN_COOKIE, verifySessionValueAsync } from '@/lib/admin-auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -20,7 +20,7 @@ export const maxDuration = 60;
  */
 
 async function isAdmin(cookieValue: string | undefined): Promise<boolean> {
-  return verifySessionValue(cookieValue);
+  return verifySessionValueAsync(cookieValue);
 }
 
 export async function POST(req: Request) {
@@ -78,9 +78,7 @@ export async function POST(req: Request) {
     url,
     tag: 'dr-admin',
   });
-  for (const endpoint of expiredEndpoints) {
-    await removeSubscription(endpoint);
-  }
+  await removeSubscriptions(expiredEndpoints);
 
   return NextResponse.json({
     ok: true,

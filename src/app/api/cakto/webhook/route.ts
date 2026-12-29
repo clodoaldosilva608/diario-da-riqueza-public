@@ -1,42 +1,97 @@
 /**
  * POST /api/cakto/webhook — recebe eventos da plataforma Cakto.
  *
- * Autenticação: token compartilhado na query string (?key=CAKTO_WEBHOOK_TOKEN)
- * comparado em tempo constante. A Cakto não assina criptograficamente os
- * webhooks; o segredo na URL + HTTPS + shape mínimo são a defesa prática
- * (e o handler é idempotente/sem efeitos financeiros).
+ * Autenticação: token compartilhado (CAKTO_WEBHOOK_TOKEN) comparado em
+ * tempo constante, aceito em ?key= (forma configurada na Cakto), no
+ * header x-cakto-token ou em Authorization: Bearer. Não conhecemos um
+ * esquema de assinatura HMAC da Cakto para estes webhooks, então nenhum
+ * é inventado: token + HTTPS + shape mínimo são a defesa prática.
+ * Sem CAKTO_WEBHOOK_TOKEN configurado, a rota é fail-closed (503, nada
+ * é processado); token errado/ausente é 401.
  *
- * Fase 1 (sem banco): valida, registra no log do servidor e responde 200
- * rápido — o Mural dos Fundadores lê o estado VIVO da API da Cakto, não
- * depende do webhook. O webhook existe para auditoria e para a Fase 2
- * (banco + moderação de nomes + e-mails de agradecimento).
+ * Processamento mínimo e seguro:
+ * - corpo limitado (64 KB → 413), JSON inválido → 400, shape → 422;
+ * - extrai só um resumo sem PII (evento, status, valor, timestamp e
+ *   ids hasheados/truncados — ver src/lib/cakto-webhook.ts);
+ * - registra de forma idempotente (evento + pedido + status) no
+ *   armazenamento remoto já usado pelo app (KV/Blob), quando houver;
+ * - sem armazenamento configurado, loga o resumo de forma estruturada
+ *   e responde stored:false — sem fingir persistência;
+ * - NENHUM benefício é liberado pelo webhook: o Mural dos Fundadores
+ *   lê o estado vivo da API da Cakto.
  *
- * Fase 2 (TODO): persistir eventos em banco; disparar recompensas.
+ * GET exige o mesmo token (não expõe "configured" publicamente).
  */
 
 import { NextResponse } from 'next/server';
-import { timingSafeEqual } from 'crypto';
+import { createHash, timingSafeEqual } from 'crypto';
 import { looksLikeCaktoEvent } from '@/lib/cakto';
+import { extractCaktoWebhookRecord } from '@/lib/cakto-webhook';
+import { recordCaktoWebhookEvent } from '@/lib/cakto-webhook-store';
+import { remoteMode } from '@/lib/remote-store';
 
 export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
 
-function tokenValid(received: string | null): boolean {
+/** Teto do corpo aceito (payloads da Cakto são pequenos) */
+const MAX_BODY_BYTES = 64 * 1024;
+
+/** Comparação em tempo constante via digest (sem vazar tamanho) */
+function tokenMatches(received: string, expected: string): boolean {
+  const a = createHash('sha256').update(received).digest();
+  const b = createHash('sha256').update(expected).digest();
+  return timingSafeEqual(a, b);
+}
+
+type AuthResult = 'ok' | 'unauthorized' | 'not_configured';
+
+function authenticate(request: Request): AuthResult {
   const expected = process.env.CAKTO_WEBHOOK_TOKEN;
-  if (!expected || !received) return false;
-  const a = Buffer.from(received);
-  const b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
+  if (!expected) return 'not_configured';
+
+  const url = new URL(request.url);
+  const bearer = request.headers.get('authorization');
+  const candidates = [
+    url.searchParams.get('key'),
+    request.headers.get('x-cakto-token'),
+    bearer?.toLowerCase().startsWith('bearer ')
+      ? bearer.slice('bearer '.length).trim()
+      : null,
+  ].filter((c): c is string => Boolean(c));
+
+  return candidates.some((c) => tokenMatches(c, expected))
+    ? 'ok'
+    : 'unauthorized';
+}
+
+function authError(result: Exclude<AuthResult, 'ok'>) {
+  return result === 'not_configured'
+    ? NextResponse.json({ error: 'webhook_not_configured' }, { status: 503 })
+    : NextResponse.json({ error: 'unauthorized' }, { status: 401 });
 }
 
 export async function POST(request: Request) {
-  const url = new URL(request.url);
-  if (!tokenValid(url.searchParams.get('key'))) {
-    return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  const auth = authenticate(request);
+  if (auth !== 'ok') return authError(auth);
+
+  const declared = Number(request.headers.get('content-length') ?? '0');
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
+    return NextResponse.json({ error: 'payload_too_large' }, { status: 413 });
   }
 
-  let payload: unknown = null;
+  let raw: string;
   try {
-    payload = await request.json();
+    raw = await request.text();
+  } catch {
+    return NextResponse.json({ error: 'invalid_body' }, { status: 400 });
+  }
+  if (Buffer.byteLength(raw, 'utf8') > MAX_BODY_BYTES) {
+    return NextResponse.json({ error: 'payload_too_large' }, { status: 413 });
+  }
+
+  let payload: unknown;
+  try {
+    payload = JSON.parse(raw);
   } catch {
     return NextResponse.json({ error: 'invalid_json' }, { status: 400 });
   }
@@ -45,18 +100,36 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'invalid_shape' }, { status: 422 });
   }
 
-  const p = payload as { event?: string; data?: Record<string, unknown> };
-  const refId = p.data?.refId ?? p.data?.id ?? '';
-  // Log estruturado (visível nos logs da Vercel) — sem PII além do refId
+  const record = extractCaktoWebhookRecord(payload);
+  const result = await recordCaktoWebhookEvent(record);
+
+  // Log estruturado sem PII (visível nos logs da Vercel). Quando não há
+  // armazenamento, este log é o único registro — e a resposta diz isso.
   console.log('[cakto-webhook]', JSON.stringify({
-    event: p.event, refId, at: new Date().toISOString(),
+    ...record,
+    stored: result.stored,
+    duplicate: result.duplicate,
+    storage: result.storage,
   }));
 
-  // Sempre 200: evita reenvios com backoff pela Cakto
-  return NextResponse.json({ received: true });
+  return NextResponse.json(
+    {
+      received: true,
+      event: record.event,
+      stored: result.stored,
+      duplicate: result.duplicate,
+    },
+    {
+      headers: {
+        'X-Cakto-Webhook-Stored': result.stored ? 'true' : 'false',
+      },
+    },
+  );
 }
 
-export async function GET() {
-  // Diagnóstico simples (sem expor nada sensível)
-  return NextResponse.json({ ok: true, configured: Boolean(process.env.CAKTO_WEBHOOK_TOKEN) });
+export async function GET(request: Request) {
+  const auth = authenticate(request);
+  if (auth !== 'ok') return authError(auth);
+  // Diagnóstico só para quem tem o token
+  return NextResponse.json({ ok: true, configured: true, storage: remoteMode() });
 }

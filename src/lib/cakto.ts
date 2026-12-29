@@ -80,6 +80,16 @@ export function caktoProductIdOf(product: unknown): string | null {
   return typeof product === 'string' && product ? product : null;
 }
 
+/**
+ * O campo `product` de uma assinatura/pedido é o produto Apoiador
+ * Fundador? Aceita os dois formatos da API (UUID string ou objeto
+ * {id, name}) — comparar `product === ID` direto fazia o mural real
+ * vir vazio quando a API devolve o objeto (auditoria M4/M5).
+ */
+export function isFounderProduct(product: unknown): boolean {
+  return caktoProductIdOf(product) === CAKTO_PRODUCT_FOUNDER_ID;
+}
+
 /* ============================== TIERS DE APOIO ============================== */
 
 export interface CaktoTier {
@@ -116,6 +126,29 @@ export const CAKTO_TIERS: readonly CaktoTier[] = [
 
 /** Preço mensal do Apoiador Fundador (exibição) */
 export const CAKTO_FOUNDER_PRICE = 9.9;
+
+/**
+ * Taxa fixa somada pela Cakto no checkout (por cobrança). O preço base
+ * anunciado continua o mesmo; o TOTAL pago é valor + esta taxa — e é o
+ * total que a UI mostra ao lado de cada preço (transparência).
+ * O Pix direto do criador NÃO tem essa taxa.
+ */
+export const CAKTO_FEE_BRL = 0.99;
+
+/** Total pago no checkout Cakto para um valor base (valor + taxa) */
+export function caktoCheckoutTotal(amount: number): number {
+  return Math.round((amount + CAKTO_FEE_BRL) * 100) / 100;
+}
+
+/** Formata valor em reais pt-BR ("R$ 5,99") */
+export function formatPriceBRL(amount: number): string {
+  return `R$ ${amount.toFixed(2).replace('.', ',')}`;
+}
+
+/** Nota transparente do total: "R$ 5,00 + taxa Cakto de R$ 0,99 = R$ 5,99" */
+export function caktoFeeNote(amount: number): string {
+  return `${formatPriceBRL(amount)} + taxa Cakto de ${formatPriceBRL(CAKTO_FEE_BRL)} = ${formatPriceBRL(caktoCheckoutTotal(amount))} no checkout`;
+}
 
 /** Monta a URL de checkout hospedado a partir do offer id */
 export function caktoCheckoutUrl(offerId: string): string {
@@ -203,6 +236,20 @@ export function formatSince(ms: number): string {
   return `${MONTHS_PT[d.getMonth()]}/${d.getFullYear()}`;
 }
 
+/**
+ * Ordem cronológica do mural: quem entrou antes, primeiro — pelo
+ * TIMESTAMP de entrada, nunca pela string "abr/2026" (ordenar o texto
+ * é alfabético: "abr" < "dez" < "jan", fora de ordem e cruzando anos
+ * errado). Desempate pelo nº da recorrência (maior = entrou antes).
+ * O timestamp fica só no servidor; a API pública expõe só mês/ano.
+ */
+export function compareFounderChronology(
+  a: { createdAtMs: number; period: number },
+  b: { createdAtMs: number; period: number },
+): number {
+  return a.createdAtMs - b.createdAtMs || b.period - a.period;
+}
+
 /** Iniciais para o avatar circular do mural ("Clodoaldo S." → "CS") */
 export function initialsOf(displayName: string): string {
   const parts = displayName.trim().split(/\s+/).filter(Boolean);
@@ -246,10 +293,12 @@ export function formatSupporterName(fullName: string): string {
 
 /**
  * Eventos de webhook da Cakto que a aplicação aceita
- * (POST /api/cakto/webhook — validação por token na URL + shape mínimo).
- * Fase 1 não tem banco: o webhook responde 200 (para a Cakto não reenviar
- * com backoff) e registra no log do servidor. O MURAL lê o estado VIVO da
- * API — o webhook existe para auditoria e para a Fase 2 (banco + moderação).
+ * (POST /api/cakto/webhook — validação por token + shape mínimo).
+ * O handler registra um resumo sem PII de forma idempotente quando há
+ * armazenamento remoto configurado (KV/Blob); sem armazenamento, loga
+ * de forma estruturada e responde stored:false, sem fingir persistência.
+ * Nenhum benefício é liberado pelo webhook: o MURAL lê o estado VIVO da
+ * API da Cakto.
  */
 export const CAKTO_WEBHOOK_EVENTS = [
   'purchase_approved',

@@ -75,7 +75,7 @@ export function DiaryView() {
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="font-display text-2xl font-bold">Diário Diário</h2>
+          <h2 className="font-display text-2xl font-bold">Registro do dia</h2>
           <p className="text-sm text-muted-foreground">
             {entries.length} registro(s) em {selectedYear} — consistência é tudo.
           </p>

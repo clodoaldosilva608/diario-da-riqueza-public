@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { isPushConfigured, sendToMany, type PushSubscriptionLike } from '@/lib/push';
-import { listSubscriptions, removeSubscription } from '@/lib/push-store';
-import { ADMIN_COOKIE, verifySessionValue } from '@/lib/admin-auth';
+import { listSubscriptions, removeSubscriptions } from '@/lib/push-store';
+import { ADMIN_COOKIE, verifySessionValueAsync } from '@/lib/admin-auth';
 import { messageOfTheDay } from '@/lib/motivation';
 
 export const runtime = 'nodejs';
@@ -17,18 +17,21 @@ export const maxDuration = 60;
  * logado no /admin (cookie dr_admin). Dupla porta = flexibilidade local.
  */
 
-function authorized(req: Request, cookieValue: string | undefined): boolean {
+async function authorized(
+  req: Request,
+  cookieValue: string | undefined,
+): Promise<boolean> {
   const secret = process.env.CRON_SECRET;
   if (secret) {
     const auth = req.headers.get('authorization') ?? '';
     if (auth === `Bearer ${secret}`) return true;
   }
-  return verifySessionValue(cookieValue);
+  return verifySessionValueAsync(cookieValue);
 }
 
 async function handle(req: Request) {
   const store = await cookies();
-  if (!authorized(req, store.get(ADMIN_COOKIE)?.value)) {
+  if (!(await authorized(req, store.get(ADMIN_COOKIE)?.value))) {
     return NextResponse.json({ ok: false, error: 'não autorizado' }, { status: 401 });
   }
   if (!isPushConfigured()) {
@@ -50,10 +53,8 @@ async function handle(req: Request) {
     tag: 'dr-reminder',
   });
 
-  // Higiene: remove inscrições mortas (404/410) para não estourar o limite
-  for (const endpoint of expiredEndpoints) {
-    await removeSubscription(endpoint);
-  }
+  // Higiene: remove inscrições mortas (404/410) numa escrita só
+  await removeSubscriptions(expiredEndpoints);
 
   return NextResponse.json({
     ok: true,

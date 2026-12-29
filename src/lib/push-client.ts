@@ -129,18 +129,36 @@ export async function enablePush(): Promise<{ ok: boolean; message: string }> {
 /** Desativa: cancela no browser e no servidor */
 export async function disablePush(): Promise<{ ok: boolean; message: string }> {
   const sub = await currentSubscription();
+  // Prova mínima p/ o servidor: endpoint + chave auth da inscrição.
+  // Sem inscrição ativa no browser, usa a cópia guardada na ativação.
+  let proof: { endpoint: string; auth?: string } | null = null;
   if (sub) {
+    const json = sub.toJSON();
+    proof = { endpoint: sub.endpoint, auth: json.keys?.auth };
+  } else {
+    try {
+      const stored = JSON.parse(
+        localStorage.getItem(SUB_STORAGE) ?? 'null',
+      ) as { endpoint?: string; keys?: { auth?: string } } | null;
+      if (stored?.endpoint) {
+        proof = { endpoint: stored.endpoint, auth: stored.keys?.auth };
+      }
+    } catch {
+      /* storage opcional */
+    }
+  }
+  if (proof) {
     try {
       await fetch('/api/push/unsubscribe', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ endpoint: sub.endpoint }),
+        body: JSON.stringify(proof),
       });
     } catch {
       /* segue para o unsubscribe local */
     }
-    await sub.unsubscribe();
   }
+  if (sub) await sub.unsubscribe();
   try {
     localStorage.removeItem(SUB_STORAGE);
   } catch {

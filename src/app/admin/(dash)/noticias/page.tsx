@@ -46,8 +46,20 @@ export default async function AdminNoticiasPage() {
         <MetricCard label="Rascunhos" value={String(drafts)} hint="aguardando publicação" />
         <MetricCard
           label="Armazenamento"
-          value={persist === 'arquivo' ? 'Disco' : 'Temporário'}
-          hint={persist === 'arquivo' ? 'avisos salvos no servidor' : 'serverless sem disco gravável'}
+          value={
+            persist === 'kv'
+              ? 'KV'
+              : persist === 'blob'
+                ? 'Blob'
+                : persist === 'arquivo'
+                  ? 'Disco'
+                  : 'Temporário'
+          }
+          hint={
+            persist === 'memoria'
+              ? 'serverless sem armazenamento externo'
+              : 'avisos salvos de forma persistente'
+          }
         />
       </div>
 
@@ -59,10 +71,11 @@ export default async function AdminNoticiasPage() {
             Modo temporário (serverless)
           </p>
           <p className="mt-1 leading-relaxed text-muted-foreground">
-            Neste ambiente o disco é somente leitura, então os avisos vivem
-            apenas na memória da instância atual — podem sumir após um redeploy
-            ou inatividade. Para persistência definitiva, conecte um armazenamento
-            externo (KV/Blob) ou publique a partir do servidor com disco.
+            Neste ambiente não há armazenamento externo configurado (ou a
+            gravação nele falhou), então os avisos vivem apenas na memória da
+            instância atual — podem sumir após um redeploy ou inatividade.
+            Para persistência definitiva, conecte um armazenamento externo
+            (KV/Blob) ou publique a partir do servidor com disco.
           </p>
         </div>
       ) : null}

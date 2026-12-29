@@ -6,14 +6,12 @@
  * Composição do mural (ver src/lib/founder-showcase.ts):
  * 1. FUNDADOR OURO — o criador/operador em evidência permanente, card
  *    especial com coroa sempre em primeiro lugar;
- * 2. COMUNIDADE — 75 nomes de fundadores que apoiam o projeto (prova
- *    social, formato de privacidade "Nome S.");
- * 3. REAIS — fundadores vindos de GET /api/founders (assinaturas ativas
+ * 2. REAIS — fundadores vindos de GET /api/founders (assinaturas ativas
  *    ou em atraso dentro da carência de 7 dias, marcados "pendente").
  *
- * Privacidade: nenhum nome completo/e-mail sai do servidor. Estados:
- * carregando (skeletons) e populado — o mural nunca fica vazio, pois as
- * camadas 1 e 2 são locais; a camada real é somada a elas.
+ * Privacidade: nenhum nome completo/e-mail sai do servidor. Nenhum nome
+ * ou contagem é inventado: sem apoiadores reais, aparece só o criador e
+ * um estado vazio honesto convidando a primeira pessoa fundadora.
  *
  * Recolhido por padrão: a grade mostra só os primeiros nomes
  * (PREVIEW_COUNT) e um botão "Ver todos os nomes" expande a lista
@@ -26,7 +24,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
-  CAKTO_FOUNDER_CHECKOUT_URL, initialsOf,
+  CAKTO_FOUNDER_CHECKOUT_URL, CAKTO_FOUNDER_PRICE, caktoFeeNote, initialsOf,
   type FounderEntry,
 } from '@/lib/cakto';
 import {
@@ -67,7 +65,6 @@ export function FounderWall() {
   const entries = loading ? [] : wallDisplayEntries(real, Date.now());
   const ouro = entries.find((e) => e.tier === 'ouro');
   const rest = entries.filter((e) => e.tier !== 'ouro');
-  const total = entries.length;
 
   return (
     <section
@@ -75,7 +72,7 @@ export function FounderWall() {
       aria-labelledby="fundadores-titulo"
       className="scroll-mt-20 border-t border-border/60"
     >
-      <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
+      <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 sm:py-12">
         <div className="mx-auto max-w-2xl text-center">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/30 bg-gold/10 px-3 py-1 text-xs font-semibold text-gold">
             <Crown className="h-3.5 w-3.5" aria-hidden="true" />
@@ -83,7 +80,7 @@ export function FounderWall() {
           </span>
           <h2
             id="fundadores-titulo"
-            className="mt-5 font-display text-3xl font-bold sm:text-4xl"
+            className="mt-4 font-display text-2xl font-bold sm:text-3xl"
           >
             Mural dos Fundadores
           </h2>
@@ -98,7 +95,7 @@ export function FounderWall() {
         {/* Regras transparentes — combina com a seção de transparência */}
         <div className="mx-auto mt-8 grid max-w-3xl gap-3 sm:grid-cols-3">
           {[
-            { icon: Sparkles, text: 'Nome no mural em quanto o pagamento aprovar' },
+            { icon: Sparkles, text: 'Nome no mural assim que o pagamento aprovar' },
             { icon: ShieldCheck, text: 'Atrasou? Fica 7 dias de carência e depois sai' },
             { icon: HeartHandshake, text: 'Só o primeiro nome aparece — nada de dados' },
           ].map(({ icon: Icon, text }) => (
@@ -112,7 +109,7 @@ export function FounderWall() {
           ))}
         </div>
 
-        <div className="mt-10 space-y-6" aria-live="polite">
+        <div className="mt-6 space-y-6" aria-live="polite">
           {loading ? (
             <div className="mx-auto grid max-w-4xl grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4" aria-hidden="true">
               {Array.from({ length: 4 }).map((_, i) => (
@@ -165,13 +162,26 @@ export function FounderWall() {
                 </div>
               ) : null}
 
-              {/* Grade: comunidade + fundadores reais */}
+              {/* Grade: fundadores reais (vazia = estado honesto) */}
               <div>
-                <p className="mb-4 text-center text-sm text-muted-foreground">
-                  {total === 1
-                    ? '1 fundador sustentando o projeto'
-                    : `${total} fundadores sustentando o projeto`}
-                </p>
+                {rest.length === 0 ? (
+                  <div className="mx-auto max-w-2xl rounded-2xl border border-dashed border-gold/40 bg-muted/20 p-6 text-center">
+                    <p className="text-sm font-semibold">
+                      Ainda não há apoiadores fundadores no mural.
+                    </p>
+                    <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                      Por enquanto, só o criador do projeto aparece aqui. Seja a
+                      primeira pessoa a apoiar todo mês e ter o nome gravado
+                      neste mural.
+                    </p>
+                  </div>
+                ) : (
+                  <p className="mb-4 text-center text-sm text-muted-foreground">
+                    {rest.length === 1
+                      ? '1 apoiador fundador real, além do criador'
+                      : `${rest.length} apoiadores fundadores reais, além do criador`}
+                  </p>
+                )}
                 <ul
                   id="mural-grade-fundadores"
                   className="mx-auto grid max-w-4xl grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4"
@@ -249,7 +259,10 @@ export function FounderWall() {
                   </a>
                 </Button>
                 <p className="mt-3 text-xs text-muted-foreground">
-                  Seu nome entra nesta lista em quanto o primeiro pagamento aprovar.
+                  Seu nome entra nesta lista assim que o primeiro pagamento aprovar.
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Assinatura de {caktoFeeNote(CAKTO_FOUNDER_PRICE)} por mês.
                 </p>
               </div>
             </>

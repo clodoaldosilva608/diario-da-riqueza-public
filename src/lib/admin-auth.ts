@@ -4,37 +4,54 @@
  * ⚠️ NUNCA importar em código client.
  *
  * Modelo: credenciais em env vars (ADMIN_EMAIL + ADMIN_PASSWORD) →
- * cookie de sessão assinado com HMAC-SHA256 (ADMIN_SESSION_SECRET) +
- * expiração de 8h.
- * - Cookie: httpOnly (inacessível a JS), sameSite=lax, secure em produção.
+ * cookie de sessão assinado com HMAC-SHA256 (ADMIN_SESSION_SECRET),
+ * formato v2 com iat/exp/jti (src/lib/admin-session.ts) e expiração
+ * absoluta de 8h (reduzível via ADMIN_SESSION_TTL_HOURS, 1–8).
+ * - Cookie: httpOnly (inacessível a JS), sameSite=lax, secure em
+ *   produção, path=/.
  * - Comparação de senha, de e-mail e de HMAC sempre em tempo constante.
  * - Sem usuários/roles: é um painel de um único operador (o criador).
  * - Fail-closed: sem env vars configuradas, login negado e páginas
  *   protegidas redirecionam para /admin/login.
  * - Rate limit em memória no login (5 tentativas / 15 min por IP) para
- *   conter força-bruta — proteção primeira instância (por serverless).
+ *   conter força-bruta — proteção primeira instância (por serverless);
+ *   o IP vem de x-real-ip/x-forwarded-for atrás do proxy da Vercel
+ *   (self-host sem proxy confiável: headers forjáveis, contenção só).
+ * - REVOGAÇÃO (Fase 3): logout registra o jti da sessão numa lista
+ *   (memória da instância + remote-store KV/Blob quando houver) e a
+ *   verificação assíncrona a consulta — cópia do cookie deixa de
+ *   valer no logout, não só na expiração. Best-effort honesto: se o
+ *   storage estiver fora, a verificação NÃO derruba o login (vale a
+ *   memória local + assinatura/expiração); sessão legada sem jti não
+ *   é revogável individualmente (expira em ≤8h, ou na hora ao definir
+ *   ADMIN_SESSION_EPOCH, que invalida todas as sessões).
  *
  * O painel é desacoplado do app: rotas próprias, layout próprio,
  * bloqueado no robots.txt.
  */
 
 import 'server-only';
-import { createHmac, timingSafeEqual } from 'crypto';
+import { timingSafeEqual } from 'crypto';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { remoteGet, remoteSet } from './remote-store';
+import {
+  makeSessionValue,
+  parseRevokedList,
+  parseSessionValue,
+  pruneRevoked,
+  sessionTtlMs,
+  type RevokedSession,
+} from './admin-session';
+
+export { verifySessionValue, sessionTtlMs } from './admin-session';
 
 export const ADMIN_COOKIE = 'dr_admin';
-/** Sessão de 8 horas */
-const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 
 function timingSafeStrEq(a: string, b: string): boolean {
   const ba = Buffer.from(a);
   const bb = Buffer.from(b);
   return ba.length === bb.length && timingSafeEqual(ba, bb);
-}
-
-function sign(payload: string, secret: string): string {
-  return createHmac('sha256', secret).update(payload).digest('hex');
 }
 
 /** Credenciais do operador configuradas? (fail-closed quando ausentes) */
@@ -103,24 +120,74 @@ export function clearLoginFailures(key: string): void {
   loginFailures.delete(key);
 }
 
-/** Valor do cookie de sessão: "{expiraEmMs}.{hmac}" */
-function makeSessionValue(now: number): string {
-  const expiresAt = String(now + SESSION_TTL_MS);
-  const secret = process.env.ADMIN_SESSION_SECRET!;
-  return `${expiresAt}.${sign(expiresAt, secret)}`;
+/* ========================= revogação de sessão ========================= */
+
+const REVOKED_KEY = 'dr:admin:revoked-sessions';
+const REVOKED_CACHE_MS = 30_000;
+let revokedMemory: RevokedSession[] = [];
+let revokedCacheAt = 0;
+
+async function loadRevoked(): Promise<RevokedSession[]> {
+  const now = Date.now();
+  if (now - revokedCacheAt < REVOKED_CACHE_MS) {
+    return pruneRevoked(revokedMemory, now);
+  }
+  revokedCacheAt = now;
+  try {
+    const remote = parseRevokedList(await remoteGet(REVOKED_KEY));
+    // União memória ∪ remoto: revogação feita nesta instância vale
+    // mesmo se a escrita remota falhou ou ainda não propagou.
+    const byJti = new Map<string, RevokedSession>();
+    for (const r of [...remote, ...revokedMemory]) byJti.set(r.jti, r);
+    revokedMemory = pruneRevoked([...byJti.values()], now);
+  } catch {
+    // Storage fora: segue com a memória local (não derrubar o login).
+    revokedMemory = pruneRevoked(revokedMemory, now);
+  }
+  return revokedMemory;
 }
 
-/** O valor do cookie é uma sessão válida e não expirada? */
-export function verifySessionValue(value: string | undefined): boolean {
-  const secret = process.env.ADMIN_SESSION_SECRET;
-  if (!secret || !value) return false;
-  const dot = value.indexOf('.');
-  if (dot <= 0) return false;
-  const expiresAt = value.slice(0, dot);
-  const mac = value.slice(dot + 1);
-  if (!/^\d+$/.test(expiresAt)) return false;
-  if (Number(expiresAt) <= Date.now()) return false;
-  return timingSafeStrEq(mac, sign(expiresAt, secret));
+/**
+ * Sessão válida E não revogada? É ESTA a verificação das rotas
+ * protegidas. Consulta de revogação é best-effort (ver cabeçalho).
+ */
+export async function verifySessionValueAsync(
+  value: string | undefined,
+): Promise<boolean> {
+  const session = parseSessionValue(value);
+  if (!session) return false;
+  if (!session.jti) return true; // legada: sem jti p/ revogar
+  const revoked = await loadRevoked();
+  return !revoked.some((r) => r.jti === session.jti);
+}
+
+/**
+ * Revoga a sessão do cookie (logout). Só aceita cookie com assinatura
+ * válida — ninguém enche a lista com jti inventado. Best-effort:
+ * memória sempre, remoto quando disponível.
+ */
+export async function revokeSessionValue(
+  value: string | undefined,
+): Promise<void> {
+  const session = parseSessionValue(value);
+  if (!session?.jti) return;
+  const entry: RevokedSession = {
+    jti: session.jti,
+    expiresAt: session.expiresAt,
+  };
+  revokedMemory = pruneRevoked([...revokedMemory, entry]);
+  revokedCacheAt = Date.now();
+  try {
+    const remote = parseRevokedList(await remoteGet(REVOKED_KEY));
+    const byJti = new Map<string, RevokedSession>();
+    for (const r of [...remote, ...revokedMemory]) byJti.set(r.jti, r);
+    await remoteSet(
+      REVOKED_KEY,
+      JSON.stringify(pruneRevoked([...byJti.values()])),
+    );
+  } catch {
+    /* memória local já revogou nesta instância */
+  }
 }
 
 /** Cookie de sessão recém-emitido (opções prontas para cookies().set) */
@@ -132,17 +199,18 @@ export function sessionCookieOptions(now: number) {
     sameSite: 'lax' as const,
     secure: process.env.NODE_ENV === 'production',
     path: '/',
-    maxAge: SESSION_TTL_MS / 1000,
+    maxAge: Math.floor(sessionTtlMs() / 1000),
   };
 }
 
 /**
- * Guarda das páginas protegidas: exige sessão válida ou redireciona ao login.
- * Usar no topo de cada server component / server action do /admin.
+ * Guarda das páginas protegidas: exige sessão válida (e não revogada)
+ * ou redireciona ao login. Usar no topo de cada server component /
+ * server action do /admin.
  */
 export async function requireAdmin(): Promise<void> {
   const store = await cookies();
-  if (!verifySessionValue(store.get(ADMIN_COOKIE)?.value)) {
+  if (!(await verifySessionValueAsync(store.get(ADMIN_COOKIE)?.value))) {
     redirect('/admin/login');
   }
 }

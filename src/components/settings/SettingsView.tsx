@@ -188,7 +188,7 @@ export function SettingsView() {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="st-date">Data-alvo</Label>
-            <Input id="st-date" type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />
+            <Input id="st-date" type="date" lang="pt-BR" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />
           </div>
           <div className="sm:col-span-2">
             <Button onClick={handleSaveProfile} className="bg-gold text-black hover:bg-gold-light">
@@ -483,7 +483,7 @@ export function SettingsView() {
               }}
             />
             <Input
-              type="time"
+              type="time" lang="pt-BR"
               className="w-32"
               value={store.reminderTime}
               onChange={(e) => store.setReminder(true, e.target.value)}

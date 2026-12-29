@@ -1,9 +1,9 @@
 /**
  * test_founders_wall.ts — testes do mural de fundadores e das métricas
  * do painel (puros, sem rede):
- * - founder-showcase: 75 nomes únicos no formato de privacidade,
- *   Fundador Ouro em primeiro lugar, meses determinísticos (janela
- *   deslizante de 11 meses), merge com assinaturas reais sem duplicar;
+ * - founder-showcase: mural só com criador + apoiadores reais (nenhum
+ *   nome/contagem fictício), Fundador Ouro em primeiro lugar, estado
+ *   vazio honesto e merge com assinaturas reais sem duplicar;
  * - metrics do dashboard: série de receita mensal (zero-fill),
  *   ticket médio e MRR estimado.
  *
@@ -26,88 +26,54 @@ function check(name: string, cond: boolean) {
 
 import type { FounderEntry } from '../src/lib/cakto';
 import {
-  FOUNDER_OURO_MONTHS_BACK, FOUNDER_OURO_NAME, FOUNDER_SHOWCASE_COUNT,
-  FOUNDER_SHOWCASE_NAMES, SHOWCASE_MONTHS, monthLabelOffset,
-  showcasePeriod, showcaseSince, wallDisplayCount, wallDisplayEntries,
+  FOUNDER_OURO_MONTHS_BACK, FOUNDER_OURO_NAME, monthLabelOffset,
+  wallDisplayCount, wallDisplayEntries,
 } from '../src/lib/founder-showcase';
 import {
   averageTicket, monthlyRevenueSeries, mrrEstimate,
 } from '../src/app/admin/(dash)/metrics';
 
-/* ============================== SHOWCASE: NOMES ============================== */
+/* ============================== MURAL: SÓ REAIS ============================== */
 
-console.log('== founder-showcase: nomes da comunidade ==');
-check('75 nomes na camada comunidade', FOUNDER_SHOWCASE_NAMES.length === 75 && FOUNDER_SHOWCASE_COUNT === 75);
-check('todos únicos', new Set(FOUNDER_SHOWCASE_NAMES).size === 75);
-const NAME_RE = /^\p{Lu}[\p{Ll}]+(?: [\p{Lu}][\p{Ll}]+)* \p{Lu}\.$/u;
-check('todos no formato de privacidade "Nome S."',
-  FOUNDER_SHOWCASE_NAMES.every((n) => NAME_RE.test(n)));
-check('nenhum vazio/curto demais',
-  FOUNDER_SHOWCASE_NAMES.every((n) => n.length >= 5));
-check('janela cobre 11 meses', SHOWCASE_MONTHS === 11);
-
-// Anti-padrão alfabético: uma lista "chegada natural" tem muitas quedas
-// (descidas) na sequência de iniciais; uma lista ordenada teria zero.
-const SURNAME_RE_STARTS = /^(?:.* )?(\p{Lu})\.$/u;
-const surnameInitials = FOUNDER_SHOWCASE_NAMES.map(
-  (n) => SURNAME_RE_STARTS.exec(n)?.[1] ?? '?',
-);
-const surnameDescents = surnameInitials.filter(
-  (c, i) => i > 0 && c < surnameInitials[i - 1]!,
-).length;
-check('iniciais de sobrenome NÃO seguem ordem alfabética', surnameDescents >= 20);
-check('iniciais de sobrenome parecem orgânicas (≥ 8 iniciais distintas)',
-  new Set(surnameInitials).size >= 8);
-const firstInitials = FOUNDER_SHOWCASE_NAMES.map((n) => n.charAt(0));
-const firstDescents = firstInitials.filter(
-  (c, i) => i > 0 && c < firstInitials[i - 1]!,
-).length;
-check('primeiros nomes NÃO seguem ordem alfabética', firstDescents >= 20);
-check('Bruno C. presente (caso de colisão dos testes de montagem)',
-  FOUNDER_SHOWCASE_NAMES.includes('Bruno C.'));
-
-/* ============================== MESES DETERMINÍSTICOS ============================== */
-
-console.log('== founder-showcase: meses e recorrência ==');
+console.log('== founder-showcase: sem nomes fictícios ==');
 // agora fixo: 2/out/2026 (data do desenvolvimento)
 const now = new Date(2026, 9, 2).getTime();
 check('mês corrente', monthLabelOffset(now, 0) === 'out/2026');
 check('mês anterior', monthLabelOffset(now, 1) === 'set/2026');
 check('10 meses atrás', monthLabelOffset(now, 10) === 'dez/2025');
 check('11 meses atrás', monthLabelOffset(now, 11) === 'nov/2025');
-check('primeiro showcase é o mais antigo (dez/2025)', showcaseSince(0, now) === 'dez/2025');
-check('recorrência do mais antigo = 11', showcasePeriod(0, now) === 11);
-check('último showcase é o mês corrente (out/2026)', showcaseSince(74, now) === 'out/2026');
-check('recorrência do mais recente = 1', showcasePeriod(74, now) === 1);
-check('índice 7 entra no 2º mês (jan/2026, mês 10)', showcaseSince(7, now) === 'jan/2026' && showcasePeriod(7, now) === 10);
-check('recorrência decresce com o índice', showcasePeriod(0, now) > showcasePeriod(30, now) && showcasePeriod(30, now) > showcasePeriod(74, now));
 
 /* ============================== MURAL: MONTAGEM ============================== */
 
 console.log('== wallDisplayEntries (montagem do mural) ==');
 const empty: FounderEntry[] = [];
 const wall0 = wallDisplayEntries(empty, now);
-check('mural nunca fica vazio', wall0.length === FOUNDER_SHOWCASE_COUNT + 1);
-check('Fundador Ouro é o primeiro', wall0[0]!.name === FOUNDER_OURO_NAME && wall0[0]!.tier === 'ouro');
+check('sem reais, mural só tem o criador (estado vazio honesto)', wall0.length === 1);
+check('Fundador Ouro é o primeiro e único sem reais',
+  wall0[0]!.name === FOUNDER_OURO_NAME && wall0[0]!.tier === 'ouro');
 check('Ouro com 11 meses de história (dez/2025)', wall0[0]!.since === 'dez/2025' && wall0[0]!.period === FOUNDER_OURO_MONTHS_BACK + 1);
 check('Ouro nunca pendente', wall0[0]!.pending === false);
-check('camada comunidade presente', wall0.filter((e) => e.tier === 'comunidade').length === 75);
-check('ordem: ouro → comunidade → reais', wall0.slice(1).every((e) => e.tier === 'comunidade'));
+check('nenhuma camada fictícia/comunidade', wall0.every((e) => e.tier === 'ouro'));
 
 const real: FounderEntry[] = [
-  { name: 'Bruno C.', since: 'out/2026', period: 1, pending: false },     // colide com showcase
-  { name: 'Helena Verdadeira X.', since: 'set/2026', period: 2, pending: false },
-  { name: 'Fulano Pending Z.', since: 'out/2026', period: 1, pending: true },
-  { name: '', since: 'out/2026', period: 1, pending: false },             // nome vazio: fora
+  { name: FOUNDER_OURO_NAME, since: 'out/2026', period: 1, pending: false }, // colide com o criador
+  { name: 'Helena V.', since: 'set/2026', period: 2, pending: false },
+  { name: 'Fulano P.', since: 'out/2026', period: 1, pending: true },
+  { name: 'Helena V.', since: 'set/2026', period: 2, pending: false },        // duplicado real
+  { name: '', since: 'out/2026', period: 1, pending: false },                 // nome vazio: fora
+  { name: '   ', since: 'out/2026', period: 1, pending: false },              // só espaços: fora
 ];
 const wall1 = wallDisplayEntries(real, now);
-check('real que colide com showcase não duplica', wall1.filter((e) => e.name === 'Bruno C.').length === 1);
-check('reais novos entram no fim com tier "real"', wall1[wall1.length - 2]!.name === 'Helena Verdadeira X.' && wall1[wall1.length - 2]!.tier === 'real');
-check('total = 76 + 2 reais novos', wall1.length === 78);
-check('pendente real preserva o selo', wall1.some((e) => e.name === 'Fulano Pending Z.' && e.pending && e.tier === 'real'));
-check('nome vazio é ignorado', !wall1.some((e) => e.name === ''));
+check('real que colide com o criador não duplica',
+  wall1.filter((e) => e.name === FOUNDER_OURO_NAME).length === 1);
+check('reais entram após o criador com tier "real"',
+  wall1[1]!.name === 'Helena V.' && wall1[1]!.tier === 'real'
+  && wall1[2]!.name === 'Fulano P.' && wall1[2]!.tier === 'real');
+check('total = criador + 2 reais exclusivos', wall1.length === 3);
+check('pendente real preserva o selo', wall1.some((e) => e.name === 'Fulano P.' && e.pending && e.tier === 'real'));
+check('nome vazio/espaços é ignorado', !wall1.some((e) => e.name.trim() === ''));
 check('sem duplicatas no mural montado', new Set(wall1.map((e) => e.name)).size === wall1.length);
-check('wallDisplayCount confere', wallDisplayCount(real, now) === 78 && wallDisplayCount(empty, now) === 76);
+check('wallDisplayCount confere', wallDisplayCount(real, now) === 3 && wallDisplayCount(empty, now) === 1);
 
 /* ============================== MÉTRICAS DO DASHBOARD ============================== */
 

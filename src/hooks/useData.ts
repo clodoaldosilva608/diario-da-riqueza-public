@@ -118,15 +118,17 @@ export interface GamificationSnapshot {
 export function useGamification(entries: DiaryEntry[]): GamificationSnapshot {
   const xpEvents = useXpEvents();
   return useMemo(() => {
-    const totalXP = xpEvents.reduce((s, e) => s + e.amount, 0);
-    const streak = computeStreak(entries);
-    const recordStreak = computeRecordStreak(entries);
+    // Exemplo não é conquista do usuário: streak/XP/nível só com dados reais.
+    const realEntries = entries.filter((e) => !e.exemplo);
+    const totalXP = xpEvents.filter((e) => !e.exemplo).reduce((s, e) => s + e.amount, 0);
+    const streak = computeStreak(realEntries);
+    const recordStreak = computeRecordStreak(realEntries);
     return {
       totalXP,
       streak,
       recordStreak,
       level: computeLevel(totalXP),
-      registeredToday: entries.some((e) => e.date === todayISO()),
+      registeredToday: realEntries.some((e) => e.date === todayISO()),
     };
   }, [entries, xpEvents]);
 }

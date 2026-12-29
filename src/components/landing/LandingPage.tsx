@@ -114,7 +114,7 @@ const FEATURES = [
   {
     icon: ShieldCheck,
     title: 'Dados no seu dispositivo',
-    desc: 'Tudo fica no seu aparelho (IndexedDB). Nenhum servidor guarda suas informações.',
+    desc: 'Tudo fica no seu aparelho (IndexedDB). Sincronização opcional envia só uma cópia cifrada.',
   },
   {
     icon: FileDown,
@@ -145,7 +145,7 @@ const PRIVACY = [
   {
     icon: HardDrive,
     title: 'Dados mantidos no dispositivo',
-    desc: 'Seus registros ficam armazenados no seu aparelho, não em servidores nossos.',
+    desc: 'Seus registros ficam no seu aparelho; o servidor só guarda o que você ativar (sync cifrado e notificações).',
   },
   {
     icon: ShieldCheck,

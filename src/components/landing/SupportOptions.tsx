@@ -21,7 +21,7 @@ import { Button } from '@/components/ui/button';
 import { PixSupportDialog } from '@/components/support/PixSupportDialog';
 import {
   CAKTO_FOUNDER_CHECKOUT_URL, CAKTO_FOUNDER_PRICE, CAKTO_TIERS,
-  tierCheckoutUrl,
+  caktoFeeNote, tierCheckoutUrl,
 } from '@/lib/cakto';
 
 export function SupportOptions() {
@@ -61,7 +61,7 @@ export function SupportOptions() {
               target="_blank"
               rel="noopener noreferrer"
               className="group flex flex-col items-center rounded-3xl border border-border bg-card p-6 text-center transition-colors hover:border-gold/50"
-              aria-label={`Apoiar com R$ ${tier.amount} — abre o checkout seguro da Cakto em nova aba`}
+              aria-label={`Apoiar com R$ ${tier.amount} (${caktoFeeNote(tier.amount)}) — abre o checkout seguro da Cakto em nova aba`}
               title="Checkout seguro da Cakto — abre em nova aba"
             >
               <span className="font-display text-4xl font-black text-gold">
@@ -76,7 +76,10 @@ export function SupportOptions() {
               <span className="mt-4 inline-flex h-10 w-full items-center justify-center rounded-xl bg-gold text-sm font-semibold text-black transition-colors group-hover:bg-gold-light">
                 Apoiar agora
               </span>
-              <span className="mt-3 flex items-center gap-1 text-[11px] text-muted-foreground">
+              <span className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
+                {caktoFeeNote(tier.amount)}
+              </span>
+              <span className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
                 <ShieldCheck className="h-3 w-3" aria-hidden="true" />
                 Pix ou cartão · checkout seguro
               </span>
@@ -101,6 +104,7 @@ export function SupportOptions() {
             <p className="mt-3 flex-1 text-sm leading-relaxed text-muted-foreground">
               Assinatura mensal com status de fundador: seu nome gravado no Mural
               dos Fundadores da página inicial enquanto a assinatura estiver ativa.
+              {' '}{caktoFeeNote(CAKTO_FOUNDER_PRICE)} por mês.
             </p>
             <Button
               asChild
@@ -133,7 +137,7 @@ export function SupportOptions() {
             </div>
             <p className="mt-3 flex-1 text-sm leading-relaxed text-muted-foreground">
               Prefere outro valor? Pague via Pix direto — QR Code e chave copia e
-              cola, sem intermediários e sem taxas de plataforma.
+              cola, sem intermediários e sem a taxa de R$ 0,99 da Cakto.
             </p>
             <Button
               variant="outline"

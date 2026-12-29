@@ -4,17 +4,36 @@ import 'server-only';
  * STORE dos cofres de sincronização — 4 camadas (remoto → arquivo → memória).
  *
  * O servidor NUNCA vê a senha: guarda apenas {vaultId → envelope cifrado}.
- * Limite: 5 MB por blob, 2.000 cofres. vaultId é a chave (DR-XXXX-…).
+ * Limite: 5 MB por blob, 2.000 cofres no total (inclusive no modo
+ * remoto — auditoria A6). vaultId é a chave (DR-XXXX-…) e também a
+ * credencial de capacidade do envelope; ver o modelo e o risco
+ * residual em src/lib/sync/validation.ts.
+ *
+ * Teto no modo remoto: um índice best-effort (`dr:sync:vault-index`,
+ * lista de vaultIds) é mantido ao lado dos cofres. Sem varrer o
+ * Blob/KV inteiro a cada PUT, é a única contagem viável — com limites
+ * honestos: (1) cofres criados antes do índice só entram nele quando
+ * atualizam (backfill oportunista); (2) criações simultâneas podem
+ * perder uma entrada na corrida leitura→escrita do índice; (3) se o
+ * índice estiver ilegível/corrompido, o PUT é ACEITO (não trancar o
+ * usuário) e o índice não é sobrescrito. Ou seja: o teto contém
+ * abuso de armazenamento, não é contabilidade exata. Cofre EXISTENTE
+ * sempre pode atualizar — o teto só barra cofre NOVO.
  */
 
 import { mkdir, readFile, writeFile } from 'fs/promises';
 import path from 'path';
 import { remoteGet, remoteSet, remoteMode } from './remote-store';
+import {
+  isValidVaultId,
+  normalizeVaultId,
+  validateSyncEnvelope,
+} from './sync/validation';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 const FILE = path.join(DATA_DIR, 'sync-vaults.json');
 const KV_KEY_PREFIX = 'dr:sync:vault:';
-const MAX_BLOB_BYTES = 5 * 1024 * 1024;
+const INDEX_KEY = 'dr:sync:vault-index';
 const MAX_VAULTS = 2000;
 
 export interface SyncVault {
@@ -34,21 +53,6 @@ export function syncPersistenceMode(): 'kv' | 'blob' | 'arquivo' | 'memoria' {
   return memoryOnly ? 'memoria' : 'arquivo';
 }
 
-function validVaultId(id: string): boolean {
-  return /^DR-[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/.test(id);
-}
-
-export function validEnvelopeSize(envelope: { iv: string; blob: string }): boolean {
-  try {
-    return (
-      Buffer.byteLength(envelope.iv, 'utf8') <= 64 &&
-      Buffer.byteLength(envelope.blob, 'utf8') <= MAX_BLOB_BYTES
-    );
-  } catch {
-    return false;
-  }
-}
-
 async function loadMap(): Promise<Map<string, SyncVault>> {
   if (remoteMode() !== 'nenhum') {
     // No modo remoto (KV/Blob) cada cofre é uma chave própria — o mapa em
@@ -61,7 +65,7 @@ async function loadMap(): Promise<Map<string, SyncVault>> {
     const parsed = JSON.parse(raw) as Record<string, SyncVault>;
     const map = new Map<string, SyncVault>();
     for (const [k, v] of Object.entries(parsed)) {
-      if (validVaultId(k) && typeof v?.blob === 'string') map.set(k, v);
+      if (isValidVaultId(k) && typeof v?.blob === 'string') map.set(k, v);
     }
     memoryMap = map;
     return map;
@@ -71,14 +75,14 @@ async function loadMap(): Promise<Map<string, SyncVault>> {
 }
 
 export async function getVault(vaultId: string): Promise<SyncVault | null> {
-  const id = vaultId.trim().toUpperCase();
-  if (!validVaultId(id)) return null;
+  const id = normalizeVaultId(vaultId);
+  if (!isValidVaultId(id)) return null;
   if (remoteMode() !== 'nenhum') {
     const raw = await remoteGet(KV_KEY_PREFIX + id);
     if (raw) {
       try {
         const v = JSON.parse(raw) as SyncVault;
-        if (typeof v.blob === 'string') return v;
+        if (typeof v.blob === 'string' && typeof v.iv === 'string') return v;
       } catch {
         /* cai para memória */
       }
@@ -89,30 +93,78 @@ export async function getVault(vaultId: string): Promise<SyncVault | null> {
   return map.get(id) ?? null;
 }
 
-export async function putVault(vaultId: string, iv: string, blob: string): Promise<boolean> {
-  const id = vaultId.trim().toUpperCase();
-  if (!validVaultId(id) || !validEnvelopeSize({ iv, blob })) return false;
-  const vault: SyncVault = { vaultId: id, iv, blob, updatedAt: new Date().toISOString() };
-  memoryMap.set(id, vault);
-  if (remoteMode() !== 'nenhum') {
-    const ok = await remoteSet(KV_KEY_PREFIX + id, JSON.stringify(vault));
-    if (ok) return true;
-  }
+/**
+ * Índice remoto de cofres: lista de ids, `null` quando ainda não
+ * existe, ou 'ilegivel' quando existe mas não parseia (nesse caso não
+ * sobrescrevemos — ver cabeçalho).
+ */
+async function loadRemoteIndex(): Promise<string[] | null | 'ilegivel'> {
+  const raw = await remoteGet(INDEX_KEY);
+  if (raw === null) return null;
   try {
-    const map = await loadMap();
-    map.set(id, vault);
-    // Limite duro de cofres (mais antigos fora)
-    if (map.size > MAX_VAULTS) {
-      const sorted = [...map.values()].sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
-      for (const old of sorted.slice(0, map.size - MAX_VAULTS)) map.delete(old.vaultId);
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return 'ilegivel';
+    return parsed.filter(
+      (id): id is string => typeof id === 'string' && isValidVaultId(id),
+    );
+  } catch {
+    return 'ilegivel';
+  }
+}
+
+export type PutVaultResult = 'ok' | 'invalid' | 'full';
+
+export async function putVault(
+  vaultId: string,
+  iv: string,
+  blob: string,
+): Promise<PutVaultResult> {
+  const validated = validateSyncEnvelope({ vaultId, iv, blob });
+  if (!validated.ok) return 'invalid';
+  const id = validated.value.vaultId;
+  const vault: SyncVault = {
+    vaultId: id,
+    iv: validated.value.iv,
+    blob: validated.value.blob,
+    updatedAt: new Date().toISOString(),
+  };
+
+  if (remoteMode() !== 'nenhum') {
+    const existing = await getVault(id);
+    const index = await loadRemoteIndex();
+    const known = index !== null && index !== 'ilegivel' ? index : null;
+    if (!existing && known && known.length >= MAX_VAULTS && !known.includes(id)) {
+      return 'full';
     }
+    const ok = await remoteSet(KV_KEY_PREFIX + id, JSON.stringify(vault));
+    if (ok) {
+      memoryMap.set(id, vault);
+      // Mantém o índice (criação nova ou backfill de cofre antigo).
+      // Falha aqui não desfaz o PUT: teto é best-effort, usuário não
+      // fica trancado por causa do contador.
+      if (index === null) {
+        await remoteSet(INDEX_KEY, JSON.stringify([id]));
+      } else if (known && !known.includes(id)) {
+        await remoteSet(INDEX_KEY, JSON.stringify([...known, id]));
+      }
+      return 'ok';
+    }
+    // Escrita remota falhou → degrada para arquivo/memória abaixo,
+    // com o mesmo teto aplicado ao mapa local.
+  }
+
+  const map = await loadMap();
+  if (!map.has(id) && map.size >= MAX_VAULTS) return 'full';
+  map.set(id, vault);
+  memoryMap = map;
+  try {
     const obj: Record<string, SyncVault> = {};
     for (const [k, v] of map) obj[k] = v;
     await mkdir(DATA_DIR, { recursive: true });
     await writeFile(FILE, JSON.stringify(obj), 'utf8');
-    return true;
+    return 'ok';
   } catch {
     memoryOnly = true;
-    return true; // dados em memória desta instância
+    return 'ok'; // dados em memória desta instância
   }
 }

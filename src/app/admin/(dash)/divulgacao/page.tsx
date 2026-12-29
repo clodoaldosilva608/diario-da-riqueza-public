@@ -36,7 +36,7 @@ export default function AdminDivulgacaoPage() {
         <MetricCard label="Posts prontos" value={String(MARKETING_POSTS.length)} hint="artes + legendas" />
         <MetricCard label="Formato" value={MARKETING_SIZE} hint="quadrado (feed e status)" />
         <MetricCard label="Categorias" value={String(groups.length)} hint={groups.join(' · ')} />
-        <MetricCard label="Kit .zip" value="≈ 3,9 MB" hint="imagens + legendas.md" />
+        <MetricCard label="Kit .zip" value="≈ 0,9 MB" hint="imagens + legendas.md" />
       </div>
 
       {/* ============ COMO USAR ============ */}

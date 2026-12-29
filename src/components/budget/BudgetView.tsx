@@ -565,7 +565,7 @@ export function BudgetView() {
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="b-date">Data</Label>
-                <Input id="b-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+                <Input id="b-date" type="date" lang="pt-BR" value={date} onChange={(e) => setDate(e.target.value)} />
               </div>
             </div>
             <div className="flex items-center justify-between rounded-xl border border-border p-3">

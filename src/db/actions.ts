@@ -6,6 +6,7 @@
  */
 
 import { db, todayISO, dumpAll, restoreDump, newUid, logDeletion, type FullDump } from '@/db';
+import { xpEventIdsForEntry } from './xp-revert';
 import { computeStreak, streakBonusXP, findNewlyUnlocked, computeRecordStreak } from '@/gamification/engine';
 import { saveToFolder, buildFileName } from '@/filesystem';
 import type {
@@ -49,16 +50,18 @@ async function buildAchievementContext(): Promise<{
     db.budget.toArray(),
     db.xpEvents.toArray(),
   ]);
-  const totalXP = xpEvents.reduce((s, e) => s + e.amount, 0);
+  // Dados de exemplo NÃO desbloqueiam conquistas nem contam XP/streak.
+  const real = <T extends { exemplo?: boolean }>(rows: T[]) => rows.filter((r) => !r.exemplo);
+  const totalXP = real(xpEvents).reduce((s, e) => s + e.amount, 0);
   return {
-    entries,
-    studies,
-    goals,
-    dreams,
-    budget,
+    entries: real(entries),
+    studies: real(studies),
+    goals: real(goals),
+    dreams: real(dreams),
+    budget: real(budget),
     totalXP,
-    streak: computeStreak(entries),
-    recordStreak: computeRecordStreak(entries),
+    streak: computeStreak(real(entries)),
+    recordStreak: computeRecordStreak(real(entries)),
   };
 }
 
@@ -175,6 +178,14 @@ export async function deleteEntry(date: string): Promise<void> {
   if (entry?.id) {
     await logDeletion('entries', entry.uid);
     await db.entries.delete(entry.id);
+    // Reverte o XP concedido na criação deste registro (registro/prática/
+    // streak do dia) — sem isso o total de XP nunca volta ao excluir.
+    const ids = xpEventIdsForEntry(
+      await db.xpEvents.where('date').equals(date).toArray(),
+      date,
+      Boolean(entry.exemplo),
+    );
+    if (ids.length > 0) await db.xpEvents.bulkDelete(ids);
   }
   await db.attachments.where('entryDate').equals(date).delete();
 }

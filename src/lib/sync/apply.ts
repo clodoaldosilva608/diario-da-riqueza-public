@@ -68,9 +68,26 @@ export async function applyMergedDump(merged: MergeableDump): Promise<MergeStats
     droppedDeposits: 0,
   };
 
+  // A transação precisa listar TODAS as tabelas acessadas abaixo
+  // (upsertByUid, entries, profile, xpEvents, achievements, deletedLog
+  // e dreamDeposits/dreams): tabela fora da lista faz o Dexie lançar
+  // erro e nada do merge é aplicado. `db.profile` faltava (auditoria
+  // A1) e o sync quebrava justamente no caso normal, com perfil.
   await db.transaction(
     'rw',
-    [db.dreams, db.goals, db.budget, db.studies, db.templates, db.entries, db.xpEvents, db.achievements, db.deletedLog, db.dreamDeposits],
+    [
+      db.dreams,
+      db.goals,
+      db.budget,
+      db.studies,
+      db.templates,
+      db.entries,
+      db.profile,
+      db.xpEvents,
+      db.achievements,
+      db.deletedLog,
+      db.dreamDeposits,
+    ],
     async () => {
       /* 1. Tabelas por uid */
       await upsertByUid<Dream>('dreams', merged.dreams, stats);

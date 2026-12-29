@@ -244,7 +244,7 @@ export function ImportDialog({
                     />
                     <Input
                       className="h-7 w-28 shrink-0 px-2 text-xs"
-                      type="date"
+                      type="date" lang="pt-BR"
                       value={r.date}
                       onChange={(e) => patchRow(i, { date: e.target.value })}
                       aria-label="Data da transação"

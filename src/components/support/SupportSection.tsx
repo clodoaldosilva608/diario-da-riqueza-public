@@ -76,7 +76,7 @@ export function SupportSection() {
               <div className="min-w-0 flex-1">
                 <h3 className="text-sm font-semibold">Apoiar o projeto</h3>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  Valores fixos no checkout seguro, fundador mensal ou Pix com valor livre.
+                  Valores fixos no checkout seguro (total = valor + taxa Cakto de R$ 0,99), fundador mensal ou Pix direto com valor livre e sem essa taxa.
                 </p>
               </div>
               <Button

@@ -6,23 +6,33 @@
  */
 
 import { useSyncExternalStore, useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import { useAppStore } from '@/stores/useAppStore';
 import { LandingPage } from '@/components/landing/LandingPage';
 import { Onboarding } from '@/components/onboarding/Onboarding';
 import { AppShell } from '@/components/layout/AppShell';
 import { Dashboard } from '@/components/dashboard/Dashboard';
-import { PanelView } from '@/components/panel/PanelView';
-import { DiaryView } from '@/components/diary/DiaryView';
-import { GoalsView } from '@/components/goals/GoalsView';
-import { BudgetView } from '@/components/budget/BudgetView';
-import { LibraryView } from '@/components/library/LibraryView';
-import { StatsView } from '@/components/stats/StatsView';
-import { AchievementsView } from '@/components/achievements/AchievementsView';
-import { SettingsView } from '@/components/settings/SettingsView';
-import { HelpView } from '@/components/help/HelpView';
-import { TourGuide } from '@/components/shared/TourGuide';
-import { OutreachDialogs } from '@/components/support/OutreachDialogs';
-import { PrintJournal } from '@/components/print/PrintJournal';
+// Views pesadas fora do bundle inicial (landing não baixa painel/gráficos/
+// exportadores): cada uma vira chunk próprio, carregado ao navegar.
+const ViewLoading = () => (
+  <div className="space-y-4" role="status" aria-label="Carregando tela">
+    <Skeleton className="h-8 w-56" />
+    <Skeleton className="h-40 w-full" />
+    <Skeleton className="h-40 w-full" />
+  </div>
+);
+const PanelView = dynamic(() => import('@/components/panel/PanelView').then((m) => m.PanelView), { loading: ViewLoading });
+const DiaryView = dynamic(() => import('@/components/diary/DiaryView').then((m) => m.DiaryView), { loading: ViewLoading });
+const GoalsView = dynamic(() => import('@/components/goals/GoalsView').then((m) => m.GoalsView), { loading: ViewLoading });
+const BudgetView = dynamic(() => import('@/components/budget/BudgetView').then((m) => m.BudgetView), { loading: ViewLoading });
+const LibraryView = dynamic(() => import('@/components/library/LibraryView').then((m) => m.LibraryView), { loading: ViewLoading });
+const StatsView = dynamic(() => import('@/components/stats/StatsView').then((m) => m.StatsView), { loading: ViewLoading });
+const AchievementsView = dynamic(() => import('@/components/achievements/AchievementsView').then((m) => m.AchievementsView), { loading: ViewLoading });
+const SettingsView = dynamic(() => import('@/components/settings/SettingsView').then((m) => m.SettingsView), { loading: ViewLoading });
+const HelpView = dynamic(() => import('@/components/help/HelpView').then((m) => m.HelpView), { loading: ViewLoading });
+const TourGuide = dynamic(() => import('@/components/shared/TourGuide').then((m) => m.TourGuide));
+const OutreachDialogs = dynamic(() => import('@/components/support/OutreachDialogs').then((m) => m.OutreachDialogs));
+const PrintJournal = dynamic(() => import('@/components/print/PrintJournal').then((m) => m.PrintJournal));
 import { XPCelebration } from '@/components/shared/ui-kit';
 import { useDailyReminder, useAutoBackup } from '@/hooks/useReminder';
 import { seedExampleData } from '@/db/seed';
