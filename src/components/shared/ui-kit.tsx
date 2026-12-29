@@ -69,7 +69,7 @@ export function StatCard({
     <Card className="min-w-0 premium-card border-border/80">
       <CardContent className="p-4 sm:p-5">
         <div className="flex items-center justify-between gap-2">
-          <p className="min-w-0 truncate text-xs font-medium uppercase tracking-wider text-muted-foreground">
+          <p title={label} className="min-w-0 break-words text-[11px] font-medium uppercase leading-tight tracking-wide text-muted-foreground sm:text-xs sm:tracking-wider">
             {label}
           </p>
           <Icon className={cn('h-4 w-4 shrink-0', toneClass)} />

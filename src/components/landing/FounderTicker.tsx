@@ -40,9 +40,11 @@ export function FounderTicker() {
 
   const entries = wallDisplayEntries(real, Date.now());
   const realCount = entries.length - 1;
-  // Repete a lista curta para o marquee ter largura suficiente de loop;
-  // a repetição é só visual (aria-hidden nas cópias).
-  const repeats = Math.max(1, Math.ceil(8 / entries.length));
+  // Com poucos fundadores o letreiro fica ESTÁTICO: repetir o mesmo nome
+  // várias vezes para encher o marquee passa impressão inflada. A rolagem
+  // contínua só entra quando há nomes suficientes para um loop honesto.
+  const isStatic = entries.length < 4;
+  const repeats = isStatic ? 1 : Math.max(1, Math.ceil(8 / entries.length));
   const loop = Array.from({ length: repeats }, () => entries).flat();
 
   return (
@@ -72,8 +74,8 @@ export function FounderTicker() {
 
         {/* Trilho do marquee (conteúdo duplicado para loop sem emenda) */}
         <div className="relative min-w-0 flex-1 overflow-hidden">
-          <div className="founder-ticker-track flex w-max items-center py-2">
-            {[0, 1].map((dup) => (
+          <div className={`${isStatic ? '' : 'founder-ticker-track '}flex w-max items-center py-2`}>
+            {(isStatic ? [0] : [0, 1]).map((dup) => (
               <ul
                 key={dup}
                 aria-hidden={dup === 1}
@@ -105,12 +107,12 @@ export function FounderTicker() {
                     ) : null}
                   </li>
                 ))}
-                {realCount === 0 ? (
-                  <li className="flex items-center gap-2 whitespace-nowrap px-4 text-sm font-medium text-foreground/85">
-                    <Star className="h-3 w-3 shrink-0 text-gold/40" aria-hidden="true" />
-                    Seja a primeira pessoa apoiadora fundadora
-                  </li>
-                ) : null}
+                <li className="flex items-center gap-2 whitespace-nowrap px-4 text-sm font-medium text-foreground/85">
+                  <Star className="h-3 w-3 shrink-0 text-gold/40" aria-hidden="true" />
+                  {realCount === 0
+                    ? 'Seja a primeira pessoa apoiadora fundadora'
+                    : 'Seja a próxima pessoa apoiadora fundadora'}
+                </li>
               </ul>
             ))}
           </div>

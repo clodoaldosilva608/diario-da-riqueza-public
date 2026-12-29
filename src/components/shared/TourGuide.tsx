@@ -222,7 +222,8 @@ export function TourGuide() {
         key="tour-overlay"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
+        exit={{ opacity: 0, pointerEvents: 'none' }}
+        transition={{ duration: 0.15 }}
         className="fixed inset-0 z-[200]"
         role="dialog"
         aria-modal="true"
@@ -262,11 +263,12 @@ export function TourGuide() {
               <Icon className="h-5 w-5 text-gold" />
             </div>
             <button
+              type="button"
               aria-label="Encerrar tour"
-              className="text-muted-foreground transition-colors hover:text-foreground"
+              className="-mr-2 -mt-2 rounded-full p-2.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               onClick={() => close()}
             >
-              <X className="h-4 w-4" />
+              <X className="h-5 w-5" />
             </button>
           </div>
 

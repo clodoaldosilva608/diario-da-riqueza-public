@@ -16,7 +16,10 @@
  * - No máximo OUTREACH_MAX_PER_SESSION pop-ups por sessão (o 2º entra pela
  *   "cadeia": 20s após fechar o anterior, sem ação positiva do usuário).
  * - Ação positiva (apoiar, compartilhar, visitar site) NUNCA dispara cadeia.
- * - Cadência mínima de 7 dias por pop-up (timestamp persistido no store).
+ * - Cadência mínima de 7 dias por pop-up (timestamp persistido no store),
+ *   EXCETO o convite de apoio: ele aparece no máximo UMA vez (nunca
+ *   interrompe a navegação de novo); o acesso manual ao apoio continua
+ *   sempre disponível no app.
  * - Primeira exibição só depois de 40s de uso.
  * - Nada é enviado a servidores: só timestamps locais no localStorage.
  */
@@ -79,6 +82,12 @@ export function nextPopupDue(
   if (!gateAllows(gate)) return null;
   for (const kind of OUTREACH_ORDER) {
     if (exclude.includes(kind)) continue;
+    // Apoio: uma única exibição automática na vida do app. Depois de
+    // mostrado uma vez, nunca volta a interromper (decisão 29/12/2026).
+    if (kind === 'support') {
+      if (lastBy[kind] === null) return kind;
+      continue;
+    }
     if (isRepeatDue(now, lastBy[kind])) return kind;
   }
   return null;
