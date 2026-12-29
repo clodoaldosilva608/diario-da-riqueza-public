@@ -9,7 +9,7 @@
  *
  * Dados honestos: Fundador Ouro (criador) + apoiadores reais vindos de
  * GET /api/founders — nenhum nome ou contagem inventado, nenhum selo
- * "ao vivo". Sem apoiadores reais, a faixa convida a primeira pessoa
+ * "ao vivo". Sem apoiadores reais, a faixa convida a próxima pessoa
  * fundadora. Enquanto carrega (ou se a API falhar), mostra só o criador.
  */
 
@@ -109,9 +109,7 @@ export function FounderTicker() {
                 ))}
                 <li className="flex items-center gap-2 whitespace-nowrap px-4 text-sm font-medium text-foreground/85">
                   <Star className="h-3 w-3 shrink-0 text-gold/40" aria-hidden="true" />
-                  {realCount === 0
-                    ? 'Seja a primeira pessoa apoiadora fundadora'
-                    : 'Seja a próxima pessoa apoiadora fundadora'}
+                  Seja a próxima pessoa apoiadora fundadora
                 </li>
               </ul>
             ))}

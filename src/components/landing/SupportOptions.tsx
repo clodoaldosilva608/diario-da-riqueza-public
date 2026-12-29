@@ -118,7 +118,8 @@ export function SupportOptions() {
                 title="Checkout seguro da Cakto — abre em nova aba"
               >
                 <Crown className="h-4 w-4" aria-hidden="true" />
-                Quero ser fundador
+                Quero ser fundador · total{' '}
+                {formatPriceBRL(caktoCheckoutTotal(CAKTO_FOUNDER_PRICE))}/mês
               </a>
             </Button>
           </div>
