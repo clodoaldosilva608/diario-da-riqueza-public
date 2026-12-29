@@ -52,10 +52,6 @@ const nextConfig: NextConfig = {
   // "standalone" é para execução self-hosted local; na Vercel o runtime próprio
   // assume o build (e .next/standalone não é usado).
   output: process.env.VERCEL ? undefined : "standalone",
-  /* config options here */
-  typescript: {
-    ignoreBuildErrors: true,
-  },
   reactStrictMode: false,
   // Portal de Notícias: uploads (imagem + anexo) trafegam em Server Actions
   // — o limite padrão de 1 MB estouraria em mídias legítimas (2 MB imagem /

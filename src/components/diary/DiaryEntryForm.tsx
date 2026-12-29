@@ -187,15 +187,23 @@ export function DiaryEntryForm({ open, onOpenChange, date, onSaved }: DiaryEntry
   async function handleFilePicked(e: React.ChangeEvent<HTMLInputElement>) {
     const files = e.target.files;
     if (!files) return;
+    let added = 0;
     for (const file of Array.from(files)) {
       if (file.size > 4 * 1024 * 1024) {
         toast.warning(`"${file.name}" maior que 4MB — reduza a imagem.`);
         continue;
       }
-      await addAttachment(formDate, file);
+      try {
+        await addAttachment(formDate, file);
+        added += 1;
+      } catch {
+        toast.error(`Não foi possível anexar "${file.name}".`);
+      }
     }
     e.target.value = '';
-    toast.success('Anexo adicionado');
+    if (added > 0) {
+      toast.success(added === 1 ? 'Anexo adicionado' : `${added} anexos adicionados`);
+    }
   }
 
   const moodOptions = useMemo(
@@ -205,8 +213,8 @@ export function DiaryEntryForm({ open, onOpenChange, date, onSaved }: DiaryEntry
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92dvh] w-full max-w-2xl overflow-hidden p-0">
-        <DialogHeader className="border-b border-border px-6 py-4">
+      <DialogContent className="flex max-h-[92dvh] w-full max-w-2xl flex-col gap-0 overflow-hidden p-0">
+        <DialogHeader className="shrink-0 border-b border-border px-6 py-4">
           <DialogTitle className="font-display text-xl">
             {existing ? 'Editar registro do dia' : 'Registrar meu dia'}
           </DialogTitle>
@@ -216,7 +224,7 @@ export function DiaryEntryForm({ open, onOpenChange, date, onSaved }: DiaryEntry
           </DialogDescription>
         </DialogHeader>
 
-        <ScrollArea className="max-h-[calc(92dvh-10rem)]">
+        <ScrollArea className="min-h-0 flex-1">
           <div className="space-y-5 px-6 py-5">
             {/* Data + Template */}
             <div className="grid gap-4 sm:grid-cols-2">
@@ -224,7 +232,7 @@ export function DiaryEntryForm({ open, onOpenChange, date, onSaved }: DiaryEntry
                 <Label htmlFor="de-date">Data</Label>
                 <Input
                   id="de-date"
-                  type="date"
+                  type="date" lang="pt-BR"
                   value={formDate}
                   onChange={(e) => setFormDate(e.target.value)}
                 />
@@ -258,7 +266,7 @@ export function DiaryEntryForm({ open, onOpenChange, date, onSaved }: DiaryEntry
                 </Label>
                 <Input
                   id="de-wake"
-                  type="time"
+                  type="time" lang="pt-BR"
                   value={wakeTime}
                   onChange={(e) => setWakeTime(e.target.value)}
                 />
@@ -448,7 +456,7 @@ export function DiaryEntryForm({ open, onOpenChange, date, onSaved }: DiaryEntry
         </ScrollArea>
 
         {/* Ações */}
-        <div className="flex items-center justify-between gap-3 border-t border-border bg-card px-6 py-4">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border bg-card px-6 py-4">
           <p className={cn('text-xs', practice.trim().length >= 3 ? 'text-muted-foreground' : 'text-loss')}>
             {practice.trim().length >= 3
               ? 'Pronto para registrar. Vai pra cima com força!'

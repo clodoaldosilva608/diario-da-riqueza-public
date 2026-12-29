@@ -1,30 +1,77 @@
 import { NextResponse } from 'next/server';
-import { isPushConfigured, type PushSubscriptionLike } from '@/lib/push';
+import { isPushConfigured } from '@/lib/push';
 import { upsertSubscription } from '@/lib/push-store';
+import { validatePushSubscription } from '@/lib/push-validation';
+import {
+  clientIpFromHeaders,
+  createRateLimiter,
+  readBodyTextCapped,
+} from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 /**
  * POST /api/push/subscribe — registra a inscrição deste navegador.
- * Corpo: subscription PushSubscriptionJSON do browser. Sem PII — só o
+ * Corpo: { subscription: PushSubscriptionJSON }. Sem PII — só o
  * endpoint opaco do serviço de push + chaves públicas efêmeras.
+ *
+ * Segurança (auditoria A7, Fase 3): rate-limit por IP (janela em
+ * memória por instância), corpo pequeno com teto, validação estrita
+ * na entrada (host de push conhecido + chaves plausíveis) ANTES de
+ * gravar, e teto de inscrições que recusa novos sem expulsar reais.
  */
+
+const limiter = createRateLimiter({ limit: 20, windowMs: 10 * 60 * 1000 });
+const MAX_BODY_BYTES = 4096;
+
 export async function POST(req: Request) {
-  if (!isPushConfigured()) {
+  const limit = limiter.check(clientIpFromHeaders(req.headers));
+  if (!limit.allowed) {
     return NextResponse.json(
-      { ok: false, error: 'Push não configurado no servidor.' },
-      { status: 503 },
+      { ok: false, error: 'Muitas requisições. Aguarde e tente de novo.' },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } },
     );
   }
   try {
-    const body = (await req.json()) as { subscription?: PushSubscriptionLike };
-    const sub = body.subscription;
-    if (!sub?.endpoint || !sub.keys?.p256dh || !sub.keys?.auth) {
+    const text = await readBodyTextCapped(req, MAX_BODY_BYTES);
+    if (text === null) {
+      return NextResponse.json(
+        { ok: false, error: 'Corpo muito grande.' },
+        { status: 413 },
+      );
+    }
+    let body: unknown;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      return NextResponse.json({ ok: false, error: 'Corpo inválido.' }, { status: 400 });
+    }
+    const subscription =
+      body && typeof body === 'object'
+        ? (body as Record<string, unknown>).subscription
+        : undefined;
+    const validated = validatePushSubscription(subscription);
+    if (!validated.ok) {
+      return NextResponse.json({ ok: false, error: validated.error }, { status: 400 });
+    }
+    if (!isPushConfigured()) {
+      return NextResponse.json(
+        { ok: false, error: 'Push não configurado no servidor.' },
+        { status: 503 },
+      );
+    }
+    const result = await upsertSubscription(validated.value);
+    if (result.status === 'full') {
+      return NextResponse.json(
+        { ok: false, error: 'Limite de inscrições atingido. Tente mais tarde.' },
+        { status: 503 },
+      );
+    }
+    if (result.status !== 'ok') {
       return NextResponse.json({ ok: false, error: 'Inscrição inválida.' }, { status: 400 });
     }
-    const total = await upsertSubscription(sub);
-    return NextResponse.json({ ok: true, total });
+    return NextResponse.json({ ok: true, total: result.total });
   } catch {
     return NextResponse.json({ ok: false, error: 'Corpo inválido.' }, { status: 400 });
   }

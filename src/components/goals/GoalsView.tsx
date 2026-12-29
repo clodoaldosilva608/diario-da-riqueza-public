@@ -441,7 +441,7 @@ export function GoalsView() {
               <Label htmlFor="goal-deadline">Prazo</Label>
               <Input
                 id="goal-deadline"
-                type="date"
+                type="date" lang="pt-BR"
                 value={deadline}
                 onChange={(e) => setDeadline(e.target.value)}
               />

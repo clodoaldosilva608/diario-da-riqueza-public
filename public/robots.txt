@@ -25,3 +25,5 @@ User-agent: *
 Allow: /
 Disallow: /admin
 Disallow: /api/
+
+Sitemap: https://diariodariqueza.vercel.app/sitemap.xml

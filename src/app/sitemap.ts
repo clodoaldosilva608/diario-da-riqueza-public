@@ -4,7 +4,8 @@ const BASE = 'https://diariodariqueza.vercel.app';
 
 /** Sitemap para indexação — o app é uma SPA em "/", com páginas legais estáticas. */
 export default function sitemap(): MetadataRoute.Sitemap {
-  const lastModified = new Date();
+  // Data estável da release (não muda a cada request — SEO/cache honestos).
+  const lastModified = new Date('2026-12-29T00:00:00.000Z');
   return [
     {
       url: BASE,

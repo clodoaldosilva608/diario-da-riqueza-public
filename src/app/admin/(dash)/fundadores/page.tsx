@@ -3,8 +3,8 @@
  *
  * Duas visões:
  * 1. MURAL PÚBLICO (exibição na landing): Fundador Ouro (operador, em
- *    evidência permanente — solicitação do operador) + 75 nomes da
- *    comunidade (prova social) + assinaturas reais via getFounders.
+ *    evidência permanente — solicitação do operador) + assinaturas
+ *    reais via getFounders. Nenhum nome/contagem fictício.
  * 2. ASSINATURAS REAIS: TODAS as assinaturas do produto "Apoiador
  *    Fundador" com o efeito da regra anti-inadimplência (no mural /
  *    carência / fora), nome formatado como aparece publicamente.
@@ -12,11 +12,11 @@
 
 import { getFounders, listSubscriptions, CaktoApiError } from '@/lib/cakto-server';
 import {
-  CAKTO_FOUNDER_CHECKOUT_URL, CAKTO_PRODUCT_FOUNDER_ID, FOUNDER_GRACE_MS,
-  formatSupporterName,
+  CAKTO_FOUNDER_CHECKOUT_URL, FOUNDER_GRACE_MS, formatSupporterName,
+  isFounderProduct,
 } from '@/lib/cakto';
 import {
-  FOUNDER_SHOWCASE_COUNT, FOUNDER_OURO_NAME, wallDisplayCount,
+  FOUNDER_OURO_NAME, wallDisplayCount,
 } from '@/lib/founder-showcase';
 import {
   CaktoError, DateTime, MetricCard, PageHeader, StatusBadge, Td,
@@ -34,7 +34,7 @@ export default async function AdminFoundersPage() {
     let hasMore = true;
     while (hasMore && page <= 10) {
       const res = await listSubscriptions(page, 50);
-      all.push(...res.data.filter((s) => s.product === CAKTO_PRODUCT_FOUNDER_ID));
+      all.push(...res.data.filter((s) => isFounderProduct(s.product)));
       hasMore = res.hasMore;
       page += 1;
     }
@@ -77,8 +77,9 @@ export default async function AdminFoundersPage() {
             </h2>
             <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
               O que o visitante vê em <code className="text-xs">/#fundadores</code> e no
-              ticker vermelho no topo da página: Fundador Ouro em destaque, a comunidade
-              de apoiadores e as assinaturas reais regularmente.
+              ticker vermelho no topo da página: Fundador Ouro em destaque e as
+              assinaturas reais regularmente. Sem apoiadores reais, o mural
+              mostra só o criador e um convite honesto.
             </p>
 
             {/* Fundador Ouro em evidência */}
@@ -114,12 +115,12 @@ export default async function AdminFoundersPage() {
               <MetricCard
                 label="Nomes exibidos"
                 value={String(publicTotal)}
-                hint="total no mural público"
+                hint="criador + apoiadores reais"
               />
               <MetricCard
-                label="Comunidade (exibição)"
-                value={String(FOUNDER_SHOWCASE_COUNT)}
-                hint="nomes de prova social fixos"
+                label="Criador (Fundador Ouro)"
+                value="1"
+                hint="sempre em evidência no mural"
               />
               <MetricCard
                 label="Assinaturas reais no mural"

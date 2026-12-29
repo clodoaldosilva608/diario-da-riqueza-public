@@ -10,7 +10,9 @@ import { cookies, } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { KeyRound, ShieldAlert } from 'lucide-react';
 import { loginAction } from '../actions';
-import { adminConfigured, verifySessionValue } from '@/lib/admin-auth';
+import {
+  adminConfigured, sessionTtlMs, verifySessionValueAsync,
+} from '@/lib/admin-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,7 +28,7 @@ export default async function AdminLoginPage({
 }) {
   // Já logado → direto ao painel
   const store = await cookies();
-  if (verifySessionValue(store.get('dr_admin')?.value)) {
+  if (await verifySessionValueAsync(store.get('dr_admin')?.value)) {
     redirect('/admin');
   }
   const { erro } = await searchParams;
@@ -118,7 +120,7 @@ export default async function AdminLoginPage({
         )}
 
         <p className="mt-6 text-center text-[11px] text-muted-foreground">
-          Sessão expira em 8 horas · acesso monitorado
+          Sessão expira em {Math.round(sessionTtlMs() / 3600000)} horas · acesso monitorado
         </p>
       </div>
     </main>

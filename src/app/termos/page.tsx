@@ -30,7 +30,7 @@ const SECTIONS: {
     icon: ScrollText,
     title: "1. O que é o Diário da Riqueza",
     paragraphs: [
-      "O Diário da Riqueza é um aplicativo web gratuito de organização pessoal: registro diário, metas, orçamento, estudos e hábitos, com funcionamento offline e dados armazenados no próprio dispositivo do usuário. Ao usar o aplicativo, você concorda com estes Termos e com a nossa Política de Privacidade.",
+      "O Diário da Riqueza é um aplicativo web gratuito de organização pessoal: registro diário, metas, orçamento, estudos e hábitos, com funcionamento offline e dados armazenados no próprio dispositivo do usuário. Recursos opcionais — sincronização cifrada entre dispositivos e notificações push — só funcionam se você ativá-los, conforme a Política de Privacidade. Ao usar o aplicativo, você concorda com estes Termos e com a nossa Política de Privacidade.",
       "O app é oferecido para uso pessoal e intransferível. Você pode usá-lo quantas vezes quiser, nos dispositivos que lhe pertencem, e exportar seus dados quando desejar — eles são seus em qualquer circunstância.",
     ],
   },
@@ -57,12 +57,12 @@ const SECTIONS: {
     icon: HandCoins,
     title: "4. Apoios e assinatura Fundador",
     paragraphs: [
-      "O uso do aplicativo é gratuito e completo. Os apoios existem para quem quer sustentar o projeto: valores únicos (R$ 5, R$ 15 e R$ 50) ou a assinatura mensal Apoiador Fundador (R$ 9,90/mês). A assinatura dá direito ao nome no Mural dos Fundadores enquanto estiver ativa.",
+      "O uso do aplicativo é gratuito e completo. Os apoios existem para quem quer sustentar o projeto: valores únicos (R$ 5, R$ 15 e R$ 50) ou a assinatura mensal Apoiador Fundador (R$ 9,90/mês). No checkout da Cakto soma uma taxa de R$ 0,99 por cobrança, então os totais pagos são R$ 5,99, R$ 15,99, R$ 50,99 e R$ 10,89/mês, respectivamente. A assinatura dá direito ao nome abreviado no Mural dos Fundadores enquanto estiver ativa. Também é possível apoiar via Pix direto para o criador, com valor livre e sem a taxa da Cakto; o Pix direto não gera nome no mural.",
       "O processamento de todos os pagamentos é feito pela Cakto, nossa plataforma de pagamentos. As regras de cobrança, segurança de transação e reembolso seguem as políticas da Cakto aplicáveis a cada meio de pagamento.",
     ],
     list: [
       "A assinatura é mensal e renovada automaticamente até o cancelamento;",
-      "Você pode cancelar a qualquer momento, direto na plataforma de pagamento ou pelo nosso canal de contato — o nome sai do mural após o fim do ciclo já pago;",
+      "Você pode cancelar ou pausar a qualquer momento, direto na plataforma de pagamento ou pelo nosso canal de contato — ao cancelar ou pausar, o nome sai do mural, sem esperar o fim do ciclo já pago;",
       "Apoios pontuais são contribuições voluntárias e não geram cobranças futuras;",
       "Em caso de cobrança em duplicidade ou erro de transação, entre em contato que resolvemos junto à Cakto.",
     ],
@@ -72,7 +72,7 @@ const SECTIONS: {
     icon: Wallet,
     title: "5. Mural dos Fundadores",
     paragraphs: [
-      "Apoiadores com assinatura ativa aparecem no mural público com o nome abreviado. Assinaturas canceladas, pausadas ou inadimplentes (após o período de carência) saem do mural automaticamente. A participação é opcional: basta pedir a remoção pelo canal de contato.",
+      "Apoiadores reais com assinatura ativa aparecem no mural público com o nome abreviado, ao lado do criador do projeto — nenhum nome ou contagem do mural é inventado. Assinatura cancelada ou pausada sai do mural; assinatura em atraso permanece por uma carência de 7 dias e depois sai automaticamente. A participação é opcional: basta pedir a remoção pelo canal de contato.",
       "Reservamo-nos o direito de remover do mural nomes usados de má-fé, com conteúdo ofensivo ou que caracterizem tentativa de se passar por outra pessoa.",
     ],
   },
@@ -95,7 +95,7 @@ const SECTIONS: {
   },
 ];
 
-const UPDATED = "outubro de 2026";
+const UPDATED = "dezembro de 2026";
 
 export default function TermosPage() {
   return (

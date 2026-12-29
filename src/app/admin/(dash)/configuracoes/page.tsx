@@ -154,7 +154,7 @@ export default async function AdminSettingsPage() {
         <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
           Endpoint que recebe os eventos da Cakto:
           {' '}<code className="rounded bg-muted px-1.5 py-0.5 text-xs">
-            https://diariodariqueza.vercel.app/api/cakto/webhook?token=…</code>{' '}
+            https://diariodariqueza.vercel.app/api/cakto/webhook?key=…</code>{' '}
           (token completo só na Cakto — nunca exibido aqui). Eventos aceitos:
         </p>
         <div className="mt-3 flex flex-wrap gap-2">

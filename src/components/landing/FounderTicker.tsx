@@ -1,28 +1,49 @@
 'use client';
 
 /**
- * FounderTicker — faixa "redline" de atenção na landing page.
+ * FounderTicker — faixa de atenção na landing page.
  *
- * Faixa full-width com linhas vermelhas (topo/baixo) e ponto AO VIVO,
- * exibindo os nomes dos fundadores em rolagem contínua (marquee CSS,
- * sem JS de animação). Pausa no hover e respeita prefers-reduced-motion.
+ * Faixa full-width com linhas vermelhas (topo/baixo) exibindo os nomes
+ * REAIS do Mural dos Fundadores em rolagem contínua (marquee CSS, sem
+ * JS de animação). Pausa no hover e respeita prefers-reduced-motion.
  *
- * Objetivo: chamar a atenção logo após o hero, dar credibilidade ao
- * projeto e influenciar novos apoiadores (prova social permanente).
- *
- * Dados: Fundador Ouro (operador, em evidência) + 75 nomes da camada
- * comunidade — ver src/lib/founder-showcase.ts. Sem fetch: renderiza
- * estático no SSR, custo zero de rede.
+ * Dados honestos: Fundador Ouro (criador) + apoiadores reais vindos de
+ * GET /api/founders — nenhum nome ou contagem inventado, nenhum selo
+ * "ao vivo". Sem apoiadores reais, a faixa convida a primeira pessoa
+ * fundadora. Enquanto carrega (ou se a API falhar), mostra só o criador.
  */
 
+import { useEffect, useState } from 'react';
 import { ArrowRight, Crown, Star } from 'lucide-react';
-import {
-  FOUNDER_OURO_NAME, FOUNDER_SHOWCASE_NAMES,
-} from '@/lib/founder-showcase';
+import type { FounderEntry } from '@/lib/cakto';
+import { wallDisplayEntries } from '@/lib/founder-showcase';
+
+interface FoundersResponse {
+  founders?: FounderEntry[];
+}
 
 export function FounderTicker() {
-  const names = [FOUNDER_OURO_NAME, ...FOUNDER_SHOWCASE_NAMES];
-  const total = names.length;
+  const [real, setReal] = useState<FounderEntry[]>([]);
+
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/founders')
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((d: FoundersResponse) => {
+        if (alive) setReal(Array.isArray(d.founders) ? d.founders : []);
+      })
+      .catch(() => {
+        if (alive) setReal([]);
+      });
+    return () => { alive = false; };
+  }, []);
+
+  const entries = wallDisplayEntries(real, Date.now());
+  const realCount = entries.length - 1;
+  // Repete a lista curta para o marquee ter largura suficiente de loop;
+  // a repetição é só visual (aria-hidden nas cópias).
+  const repeats = Math.max(1, Math.ceil(8 / entries.length));
+  const loop = Array.from({ length: repeats }, () => entries).flat();
 
   return (
     <section
@@ -32,57 +53,64 @@ export function FounderTicker() {
       <h2 className="sr-only">Fundadores apoiando o Diário da Riqueza</h2>
 
       <div className="flex items-stretch">
-        {/* Rótulo AO VIVO */}
+        {/* Rótulo (sem selo "ao vivo": a lista é do mural, não tempo real) */}
         <div className="z-10 flex shrink-0 items-center gap-2.5 border-r border-red-600/40 bg-background/95 px-3 py-3 sm:px-4">
-          <span className="relative flex h-2.5 w-2.5 shrink-0" aria-hidden="true">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-75" />
-            <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-500" />
-          </span>
+          <Crown className="h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
           <div className="leading-tight">
             <p className="whitespace-nowrap text-[11px] font-bold uppercase tracking-widest text-red-400">
               Fundadores
             </p>
             <p className="whitespace-nowrap text-[11px] font-semibold text-gold">
-              {total} apoiando
+              {realCount === 0
+                ? 'mural aberto'
+                : realCount === 1
+                  ? '1 apoiador real'
+                  : `${realCount} apoiadores reais`}
             </p>
           </div>
         </div>
 
         {/* Trilho do marquee (conteúdo duplicado para loop sem emenda) */}
         <div className="relative min-w-0 flex-1 overflow-hidden">
-          <div className="founder-ticker-track flex w-max items-center py-3">
+          <div className="founder-ticker-track flex w-max items-center py-2">
             {[0, 1].map((dup) => (
               <ul
                 key={dup}
                 aria-hidden={dup === 1}
                 className="flex items-center"
               >
-                {names.map((name, i) => (
+                {loop.map((entry, i) => (
                   <li
                     key={`${dup}-${i}`}
                     className="flex items-center gap-2 whitespace-nowrap px-4 text-sm"
                   >
-                    {i === 0 ? (
+                    {entry.tier === 'ouro' ? (
                       <Crown className="h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
                     ) : (
                       <Star className="h-3 w-3 shrink-0 text-gold/40" aria-hidden="true" />
                     )}
                     <span
                       className={
-                        i === 0
+                        entry.tier === 'ouro'
                           ? 'font-display text-base font-black text-gold'
                           : 'font-medium text-foreground/85'
                       }
                     >
-                      {name}
+                      {entry.name}
                     </span>
-                    {i === 0 ? (
+                    {entry.tier === 'ouro' ? (
                       <span className="rounded-full border border-gold/50 bg-gold/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-gold">
                         Fundador Ouro
                       </span>
                     ) : null}
                   </li>
                 ))}
+                {realCount === 0 ? (
+                  <li className="flex items-center gap-2 whitespace-nowrap px-4 text-sm font-medium text-foreground/85">
+                    <Star className="h-3 w-3 shrink-0 text-gold/40" aria-hidden="true" />
+                    Seja a primeira pessoa apoiadora fundadora
+                  </li>
+                ) : null}
               </ul>
             ))}
           </div>

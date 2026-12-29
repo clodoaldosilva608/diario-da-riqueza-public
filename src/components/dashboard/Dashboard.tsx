@@ -54,6 +54,7 @@ export function Dashboard({ onOpenEntry }: { onOpenEntry: (date: string) => void
     const prefix = String(selectedYear);
     let acc = 0;
     for (const b of budget) {
+      if (b.exemplo) continue; // meta anual só com dinheiro real, não demo
       if (b.frequency === 'mensal') {
         // mensal acumula do início até o mês corrente do ano
         if (b.date.slice(0, 4) <= prefix) {
@@ -165,7 +166,7 @@ export function Dashboard({ onOpenEntry }: { onOpenEntry: (date: string) => void
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground">
               {exampleCount} registro(s) de demonstração (diário, metas, orçamento e estudos) para você
-              ver o método funcionando — sincronizados com o Obsidian. Explore, edite ou apague quando quiser.
+              ver o método funcionando. Eles não contam para sua meta, sequência nem XP. Explore, edite ou apague quando quiser.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 sm:shrink-0">

@@ -2,7 +2,10 @@
  * test_cakto.ts — testes da camada Cakto (pura, sem rede):
  * constantes de tiers/URLs, formatação de nome do mural, iniciais,
  * regra anti-inadimplência (founderEligible), carência de 7 dias,
- * formatSince, eventos de webhook e guard de URL de checkout.
+ * formatSince, filtro do mural com product objeto/string, ordenação
+ * cronológica dos fundadores, dedupe do cache, taxa de R$ 0,99/total
+ * do checkout, eventos de webhook (shape + extração sem
+ * PII/idempotência) e guard de URL de checkout.
  *
  * Executar: bun scripts/test_cakto.ts
  */
@@ -22,12 +25,16 @@ function check(name: string, cond: boolean) {
 }
 
 import {
-  CAKTO_CHECKOUT_HOST, CAKTO_FOUNDER_CHECKOUT_URL, CAKTO_FOUNDER_PRICE,
-  CAKTO_OFFER_FOUNDER, CAKTO_PRODUCT_FOUNDER_ID, CAKTO_TIERS,
-  FOUNDER_GRACE_MS, caktoCheckoutUrl, caktoProductIdOf, formatSince,
-  formatSupporterName, founderEligible, initialsOf, isCaktoCheckoutUrl,
-  isDrProductId, isDrProductName, looksLikeCaktoEvent, tierCheckoutUrl,
+  CAKTO_CHECKOUT_HOST, CAKTO_FEE_BRL, CAKTO_FOUNDER_CHECKOUT_URL,
+  CAKTO_FOUNDER_PRICE, CAKTO_OFFER_FOUNDER, CAKTO_PRODUCT_FOUNDER_ID,
+  CAKTO_TIERS, FOUNDER_GRACE_MS, caktoCheckoutTotal, caktoCheckoutUrl,
+  caktoFeeNote, caktoProductIdOf, compareFounderChronology,
+  formatPriceBRL, formatSince, formatSupporterName, founderEligible,
+  initialsOf, isCaktoCheckoutUrl, isDrProductId, isDrProductName,
+  isFounderProduct, looksLikeCaktoEvent, tierCheckoutUrl,
 } from '../src/lib/cakto';
+import { cached, isDrSubscription } from '../src/lib/cakto-server';
+import { extractCaktoWebhookRecord } from '../src/lib/cakto-webhook';
 
 /* ============================== TIERS / URLS ============================== */
 
@@ -113,6 +120,109 @@ check('caktoProductIdOf aceita string', caktoProductIdOf('uuid-1') === 'uuid-1')
 check('caktoProductIdOf rejeita vazio/objeto sem id', caktoProductIdOf('') === null && caktoProductIdOf({}) === null && caktoProductIdOf(undefined) === null);
 check('pedido de outro app é reconhecível como fora', !isDrProductId(caktoProductIdOf({ id: 'b6fa67da-2b49-4611-a73c-fb9751d28e98' })));
 check('pedido DR (product objeto) é reconhecível como dentro', isDrProductId(caktoProductIdOf({ id: CAKTO_PRODUCT_FOUNDER_ID })));
+
+/* ============================== TAXA / TOTAL ============================== */
+
+console.log('== Taxa Cakto e total do checkout ==');
+check('taxa é R$ 0,99', CAKTO_FEE_BRL === 0.99);
+check('total R$ 5 → R$ 5,99', caktoCheckoutTotal(5) === 5.99);
+check('total R$ 15 → R$ 15,99', caktoCheckoutTotal(15) === 15.99);
+check('total R$ 50 → R$ 50,99', caktoCheckoutTotal(50) === 50.99);
+check('total fundador R$ 9,90 → R$ 10,89', caktoCheckoutTotal(CAKTO_FOUNDER_PRICE) === 10.89);
+check('preços base inalterados', CAKTO_TIERS.map((t) => t.amount).join(',') === '5,15,50' && CAKTO_FOUNDER_PRICE === 9.9);
+check('formatPriceBRL pt-BR', formatPriceBRL(5.99) === 'R$ 5,99' && formatPriceBRL(10.89) === 'R$ 10,89');
+check('nota da taxa mostra valor + taxa = total',
+  caktoFeeNote(5) === 'R$ 5,00 + taxa Cakto de R$ 0,99 = R$ 5,99 no checkout');
+
+/* ============================== WEBHOOK: EXTRAÇÃO ============================== */
+
+console.log('== Webhook: extração sem PII e idempotência ==');
+const payload = {
+  event: 'subscription_created',
+  data: {
+    id: 'sub_123456',
+    status: 'active',
+    amount: 10.89,
+    product: { id: CAKTO_PRODUCT_FOUNDER_ID, name: 'Apoiador Fundador' },
+    offerId: 'oferta-xyz',
+    createdAt: '2026-12-29T03:00:00.000Z',
+    customer: { name: 'Pessoa Real', email: 'pessoa@example.com' },
+  },
+};
+const rec = extractCaktoWebhookRecord(payload, new Date('2026-12-29T03:00:05.000Z'));
+check('evento e status extraídos', rec.event === 'subscription_created' && rec.knownEvent && rec.status === 'active');
+check('valor extraído', rec.amount === 10.89);
+check('produto conhecido do projeto em claro', rec.productRef === CAKTO_PRODUCT_FOUNDER_ID);
+check('ids de pedido/oferta só como hash truncado',
+  /^[0-9a-f]{16}$/.test(rec.orderRef ?? '') && /^[0-9a-f]{16}$/.test(rec.offerRef ?? ''));
+check('nenhuma PII no resumo', !JSON.stringify(rec).includes('Pessoa Real')
+  && !JSON.stringify(rec).includes('pessoa@example.com')
+  && !JSON.stringify(rec).includes('sub_123456'));
+check('timestamp do evento preservado', rec.eventAt === '2026-12-29T03:00:00.000Z');
+const recRetry = extractCaktoWebhookRecord(payload, new Date('2026-12-29T04:00:00.000Z'));
+check('reenvio gera a mesma chave de idempotência', recRetry.dedupeKey === rec.dedupeKey);
+const recOtherStatus = extractCaktoWebhookRecord(
+  { ...payload, data: { ...payload.data, status: 'canceled' } },
+);
+check('status diferente gera outra chave', recOtherStatus.dedupeKey !== rec.dedupeKey);
+const recUnknown = extractCaktoWebhookRecord({
+  event: 'evento_novo', data: { product: 'produto-de-outro-app', amount: 'abc' },
+});
+check('evento desconhecido é sinalizado, produto estranho vira hash',
+  !recUnknown.knownEvent && (recUnknown.productRef ?? '').startsWith('hash:')
+  && recUnknown.amount === null && recUnknown.orderRef === null);
+check('payload estranho não lança', extractCaktoWebhookRecord(null).event === 'unknown');
+
+
+/* ============================== MURAL REAL (Fase 2) ============================== */
+
+console.log('== Mural real: filtro product objeto/string ==');
+check('isFounderProduct aceita UUID string', isFounderProduct(CAKTO_PRODUCT_FOUNDER_ID));
+check('isFounderProduct aceita objeto {id, name}',
+  isFounderProduct({ id: CAKTO_PRODUCT_FOUNDER_ID, name: 'Apoiador Fundador' }));
+check('isFounderProduct rejeita outro produto (string e objeto)',
+  !isFounderProduct('b6fa67da-2b49-4611-a73c-fb9751d28e98')
+  && !isFounderProduct({ id: 'b6fa67da-2b49-4611-a73c-fb9751d28e98' }));
+check('isFounderProduct rejeita ausente/vazio',
+  !isFounderProduct(undefined) && !isFounderProduct(null)
+  && !isFounderProduct('') && !isFounderProduct({}));
+check('isDrSubscription aceita product objeto do projeto',
+  isDrSubscription({ id: 's1', status: 'active', product: { id: CAKTO_PRODUCT_FOUNDER_ID } }));
+check('isDrSubscription aceita product string do projeto',
+  isDrSubscription({ id: 's2', status: 'active', product: CAKTO_PRODUCT_FOUNDER_ID }));
+check('isDrSubscription rejeita product objeto de outro app',
+  !isDrSubscription({ id: 's3', status: 'active', product: { id: 'b6fa67da-2b49-4611-a73c-fb9751d28e98' } }));
+
+console.log('== Mural real: ordenação cronológica (não alfabética) ==');
+const founderOrder = [
+  { name: 'abr/2026', createdAtMs: Date.UTC(2026, 3, 10), period: 1 },
+  { name: 'dez/2025', createdAtMs: Date.UTC(2025, 11, 20), period: 4 },
+  { name: 'jan/2026', createdAtMs: Date.UTC(2026, 0, 5), period: 3 },
+  { name: 'dez/2026', createdAtMs: Date.UTC(2026, 11, 1), period: 1 },
+].sort(compareFounderChronology).map((f) => f.name).join(',');
+check('ordem é cronológica cruzando meses e anos',
+  founderOrder === 'dez/2025,jan/2026,abr/2026,dez/2026');
+check('desempate por recorrência (maior entrou antes)',
+  compareFounderChronology(
+    { createdAtMs: 1000, period: 5 }, { createdAtMs: 1000, period: 2 },
+  ) < 0);
+
+console.log('== Cache Cakto: dedupe de chamadas concorrentes ==');
+let fetchCount = 0;
+const slowFetch = async () => {
+  fetchCount += 1;
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  return fetchCount;
+};
+const concurrent = await Promise.all([
+  cached('teste:dedupe', 60_000, 120_000, slowFetch),
+  cached('teste:dedupe', 60_000, 120_000, slowFetch),
+  cached('teste:dedupe', 60_000, 120_000, slowFetch),
+]);
+check('3 chamadas concorrentes executam fn uma vez só',
+  fetchCount === 1 && concurrent.every((v) => v === 1));
+const freshHit = await cached('teste:dedupe', 60_000, 120_000, slowFetch);
+check('hit fresco não reexecuta fn', freshHit === 1 && fetchCount === 1);
 
 /* ============================== RESULTADO ============================== */
 

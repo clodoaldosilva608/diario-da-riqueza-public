@@ -83,9 +83,12 @@ export default async function AdminWebhooksPage() {
               Eventos que esta aplicação trata
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              O handler aceita estes eventos e registra no log do servidor. Na
-              Fase 2 (com banco) eles alimentarão histórico, moderação do mural
-              e e-mails de agradecimento.
+              O handler valida o token (?key=, header x-cakto-token ou
+              Authorization Bearer), extrai um resumo sem dados pessoais e
+              registra de forma idempotente no armazenamento remoto
+              (KV/Blob) quando configurado; sem armazenamento, loga e
+              responde stored:false. Nenhum benefício é liberado pelo
+              webhook — o mural lê o estado vivo da API.
             </p>
             <ul className="mt-3 flex flex-wrap gap-1.5">
               {CAKTO_WEBHOOK_EVENTS.map((ev) => (
