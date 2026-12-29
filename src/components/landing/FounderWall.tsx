@@ -11,7 +11,7 @@
  *
  * Privacidade: nenhum nome completo/e-mail sai do servidor. Nenhum nome
  * ou contagem é inventado: sem apoiadores reais, aparece só o criador e
- * um estado vazio honesto convidando a primeira pessoa fundadora.
+ * um estado vazio honesto convidando a próxima pessoa fundadora.
  *
  * Recolhido por padrão: a grade mostra só os primeiros nomes
  * (PREVIEW_COUNT) e um botão "Ver todos os nomes" expande a lista
@@ -24,7 +24,8 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
-  CAKTO_FOUNDER_CHECKOUT_URL, CAKTO_FOUNDER_PRICE, caktoFeeNote, initialsOf,
+  CAKTO_FOUNDER_CHECKOUT_URL, CAKTO_FOUNDER_PRICE, caktoCheckoutTotal,
+  caktoFeeNote, formatPriceBRL, initialsOf,
   type FounderEntry,
 } from '@/lib/cakto';
 import {
@@ -171,7 +172,7 @@ export function FounderWall() {
                     </p>
                     <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
                       Por enquanto, só o criador do projeto aparece aqui. Seja a
-                      primeira pessoa a apoiar todo mês e ter o nome gravado
+                      próxima pessoa a apoiar todo mês e ter o nome gravado
                       neste mural.
                     </p>
                   </div>
@@ -255,7 +256,8 @@ export function FounderWall() {
                     title="Checkout seguro da Cakto — abre em nova aba"
                   >
                     <Crown className="h-4 w-4" aria-hidden="true" />
-                    Quero ser fundador também
+                    Quero ser fundador também · total{' '}
+                    {formatPriceBRL(caktoCheckoutTotal(CAKTO_FOUNDER_PRICE))}/mês
                   </a>
                 </Button>
                 <p className="mt-3 text-xs text-muted-foreground">
