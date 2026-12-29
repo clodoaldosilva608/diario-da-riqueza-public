@@ -54,12 +54,12 @@ export default async function AdminCustomersPage({
         <CaktoError error={error} />
       ) : (
         <>
-          <div className="overflow-x-auto rounded-2xl border border-border">
-            <table className="w-full min-w-[640px] text-sm">
+          <div className="max-w-full overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
+            <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border bg-muted/40 text-left">
                   {['Nome', 'E-mail', 'Telefone', 'Cliente desde'].map((h) => (
-                    <th key={h} className="whitespace-nowrap px-4 py-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    <th key={h} className="px-3 py-3 sm:px-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                       {h}
                     </th>
                   ))}
@@ -80,7 +80,7 @@ export default async function AdminCustomersPage({
                       <Td className="text-muted-foreground">
                         {String((c as { phone?: string }).phone ?? '—')}
                       </Td>
-                      <Td className="whitespace-nowrap text-xs text-muted-foreground">
+                      <Td className="text-xs text-muted-foreground">
                         {DateTime(
                           (c as { createdAt?: string }).createdAt
                             ?? (c as { created_at?: string }).created_at,

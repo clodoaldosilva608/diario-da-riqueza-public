@@ -107,12 +107,12 @@ export default async function AdminSettingsPage() {
           Catálogo do projeto na Cakto ({CAKTO_CHECKOUT_HOST}) — links públicos de
           pagamento usados pela landing.
         </p>
-        <div className="mt-3 overflow-x-auto rounded-2xl border border-border">
-          <table className="w-full min-w-[640px] text-sm">
+        <div className="mt-3 max-w-full overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
+          <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border bg-muted/40 text-left">
                 {['Produto', 'Tipo', 'Preço', 'Offer ID', 'Checkout'].map((h) => (
-                  <th key={h} className="whitespace-nowrap px-4 py-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <th key={h} className="px-3 py-3 sm:px-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     {h}
                   </th>
                 ))}
@@ -125,7 +125,7 @@ export default async function AdminSettingsPage() {
                   <tr key={p.offer} className="hover:bg-muted/30">
                     <td className="px-4 py-3 font-semibold">{p.name}</td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">{p.type}</td>
-                    <td className="whitespace-nowrap px-4 py-3 font-semibold">
+                    <td className="px-3 py-3 sm:px-4 font-semibold">
                       {p.price.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
                     </td>
                     <td className="px-4 py-3 font-mono text-xs">{p.offer}</td>

@@ -48,7 +48,7 @@ export function PostCard({ post }: { post: MarketingPost }) {
   }
 
   return (
-    <article className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card">
+    <article className="flex min-w-0 flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
       <a href={png} target="_blank" rel="noopener noreferrer" title="Abrir imagem em tamanho real">
         <img
           src={png}
@@ -137,7 +137,7 @@ function ToolbarButton({
   children: React.ReactNode;
 }) {
   const cls =
-    'flex h-10 items-center gap-2 rounded-xl bg-gold px-4 text-sm font-semibold text-black transition-colors hover:bg-gold-light';
+    'flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-gold-light to-gold px-4 py-2 text-center text-sm font-bold text-black shadow-sm transition-all hover:shadow active:scale-[0.98] sm:flex-none';
   if (href) {
     return (
       <a href={href} download className={cls}>
@@ -177,7 +177,7 @@ export function DivulgacaoToolbar() {
   }
 
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex max-w-full flex-wrap gap-2">
       <ToolbarButton
         href={MARKETING_ZIP_PATH}
         icon={<FileArchive className="h-4 w-4" aria-hidden="true" />}

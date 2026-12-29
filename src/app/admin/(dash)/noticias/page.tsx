@@ -83,7 +83,7 @@ export default async function AdminNoticiasPage() {
       ) : null}
 
       {/* ============ NOVO AVISO ============ */}
-      <section aria-labelledby="novo-aviso" className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+      <section aria-labelledby="novo-aviso" className="rounded-3xl border border-border bg-card p-5 shadow-sm sm:p-6">
         <h2 id="novo-aviso" className="flex items-center gap-2 font-display text-lg font-bold">
           <Newspaper className="h-5 w-5 text-gold" aria-hidden="true" />
           Novo aviso

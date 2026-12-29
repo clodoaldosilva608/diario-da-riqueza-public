@@ -78,11 +78,12 @@ export function MetricCard({
   hint?: string;
 }) {
   return (
-    <div className="rounded-2xl border border-border bg-card p-5">
+    <div className="relative overflow-hidden rounded-3xl border border-border bg-card p-5 shadow-sm transition-shadow hover:shadow-md">
+      <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-gold-light via-gold to-transparent" />
       <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
         {label}
       </p>
-      <p className="mt-2 font-display text-3xl font-black">{value}</p>
+      <p className="mt-2 break-words font-display text-3xl font-black tracking-tight">{value}</p>
       {hint ? <p className="mt-1 text-xs text-muted-foreground">{hint}</p> : null}
     </div>
   );
@@ -98,14 +99,14 @@ export function AdminTable({
   empty?: boolean;
 }) {
   return (
-    <div className="overflow-x-auto rounded-2xl border border-border">
-      <table className="w-full min-w-[640px] text-sm">
+    <div className="max-w-full overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
+      <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-border bg-muted/40 text-left">
             {headers.map((h) => (
               <th
                 key={h}
-                className="whitespace-nowrap px-4 py-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+                className="px-3 py-3 sm:px-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground"
               >
                 {h}
               </th>
@@ -117,7 +118,7 @@ export function AdminTable({
             <tr>
               <td
                 colSpan={headers.length}
-                className="px-4 py-10 text-center text-muted-foreground"
+                className="px-4 py-12 text-center text-muted-foreground"
               >
                 Nada aqui ainda — os dados aparecem conforme as vendas acontecem.
               </td>
@@ -137,7 +138,7 @@ export function Td({
   children: React.ReactNode;
   className?: string;
 }) {
-  return <td className={`px-4 py-3 align-middle ${className}`}>{children}</td>;
+  return <td className={`break-words px-3 py-3 align-middle [overflow-wrap:anywhere] sm:px-4 ${className}`}>{children}</td>;
 }
 
 /* ============================== PAGINAÇÃO ============================== */
@@ -155,7 +156,7 @@ export function Pager({
       {page > 1 ? (
         <Link
           href={`${base}${sep}page=${page - 1}`}
-          className="rounded-lg border border-border px-3 py-1.5 font-medium hover:bg-muted"
+          className="rounded-xl border border-border bg-card px-3.5 py-2 font-medium shadow-sm transition-colors hover:border-gold/50 hover:bg-muted"
         >
           ← Anterior
         </Link>
@@ -166,7 +167,7 @@ export function Pager({
       {hasMore ? (
         <Link
           href={`${base}${sep}page=${page + 1}`}
-          className="rounded-lg border border-border px-3 py-1.5 font-medium hover:bg-muted"
+          className="rounded-xl border border-border bg-card px-3.5 py-2 font-medium shadow-sm transition-colors hover:border-gold/50 hover:bg-muted"
         >
           Próxima →
         </Link>
@@ -193,14 +194,14 @@ export function PageHeader({
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="font-display text-2xl font-bold">{title}</h1>
+        <h1 className="font-display text-[28px] font-black leading-tight tracking-tight sm:text-3xl">{title}</h1>
         {description ? (
           <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">
             {description}
           </p>
         ) : null}
       </div>
-      {action ? <div className="shrink-0">{action}</div> : null}
+      {action ? <div className="min-w-0 max-w-full">{action}</div> : null}
     </div>
   );
 }
@@ -255,7 +256,7 @@ export function CaktoError({ error }: { error: unknown }) {
   const isCfg = !(error instanceof CaktoApiError) && error instanceof Error
     && /não configurados/.test(error.message);
   return (
-    <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-5 text-sm">
+    <div className="rounded-3xl border border-amber-500/40 bg-amber-500/10 p-5 text-sm shadow-sm">
       <p className="flex items-center gap-2 font-semibold text-amber-500">
         <AlertTriangle className="h-4 w-4" aria-hidden="true" />
         Não foi possível consultar a Cakto
@@ -301,11 +302,11 @@ export function SearchForm({
         name="q"
         defaultValue={defaultValue}
         placeholder={placeholder}
-        className="h-10 flex-1 rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-gold/60 focus:ring-2 focus:ring-gold/20"
+        className="h-11 min-w-0 flex-1 rounded-2xl border border-border bg-card px-4 text-sm shadow-sm outline-none transition-shadow focus:border-gold/60 focus:ring-4 focus:ring-gold/15"
       />
       <button
         type="submit"
-        className="flex h-10 items-center gap-1.5 rounded-xl bg-gold px-4 text-sm font-semibold text-black hover:bg-gold-light"
+        className="flex h-11 items-center gap-1.5 rounded-2xl bg-gradient-to-br from-gold-light to-gold px-5 text-sm font-bold text-black shadow-sm transition-all hover:shadow active:scale-[0.98]"
       >
         <RefreshCcw className="h-3.5 w-3.5" aria-hidden="true" />
         Buscar
