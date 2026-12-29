@@ -73,6 +73,13 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       {
+        // /favicon.ico não existe como binário versionado (push só texto);
+        // redireciona para o ícone PWA já publicado em vez de 404.
+        source: "/favicon.ico",
+        destination: "/icons/icon-192.png",
+        permanent: false,
+      },
+      {
         // Atalho estável para a apresentação (landing page) — funciona também
         // para usuários já onboardados, que normalmente entram direto no app.
         source: "/landing",
@@ -86,6 +93,20 @@ const nextConfig: NextConfig = {
       {
         source: "/(.*)",
         headers: securityHeaders,
+      },
+      {
+        // Respostas sensíveis (inscrição push, webhook) nunca em cache —
+        // reforço do Cache-Control: no-store já enviado pelas rotas.
+        source: "/api/push/:path*",
+        headers: [{ key: "Cache-Control", value: "no-store" }],
+      },
+      {
+        source: "/api/cakto/webhook",
+        headers: [{ key: "Cache-Control", value: "no-store" }],
+      },
+      {
+        source: "/api/sync",
+        headers: [{ key: "Cache-Control", value: "no-store" }],
       },
     ];
   },

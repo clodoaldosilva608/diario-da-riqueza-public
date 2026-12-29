@@ -41,6 +41,24 @@ export interface StoredHandle {
  */
 export const SEED_EXAMPLES_FLAG = 'dr_seeded_examples';
 
+/**
+ * Chaves de localStorage com dado do usuário neste dispositivo.
+ * wipeAllData remove TODAS (a UI promete "todos os dados apagados
+ * deste dispositivo"): cofre de sync (vaultId + senha lembrada),
+ * inscrição push, id do aparelho, último sync do vault, avisos
+ * dispensados, banner de exemplos e a store persistida (zustand).
+ */
+export const WIPE_LOCAL_STORAGE_KEYS = [
+  SEED_EXAMPLES_FLAG,
+  'dr_sync_vault',
+  'dr_push_subscription',
+  'dr_device_id',
+  'dr_vault_last_sync',
+  'dr_announcements_dismissed_v1',
+  'dr_exemplo_banner_ok',
+  'diario-da-riqueza',
+] as const;
+
 export class DiarioRiquezaDB extends Dexie {
   profile!: Table<Profile, string>;
   dreams!: Table<Dream, number>;
@@ -293,6 +311,7 @@ export async function wipeAllData(): Promise<void> {
       db.achievements,
       db.backups,
       db.templates,
+      db.handles,
       db.deletedLog,
       db.dreamDeposits,
       db.importBatches,
@@ -311,6 +330,7 @@ export async function wipeAllData(): Promise<void> {
         db.achievements.clear(),
         db.backups.clear(),
         db.templates.clear(),
+        db.handles.clear(),
         db.deletedLog.clear(),
         db.dreamDeposits.clear(),
         db.importBatches.clear(),
@@ -318,8 +338,12 @@ export async function wipeAllData(): Promise<void> {
       ]);
     },
   );
-  // Limpa a flag de exemplos: o re-onboarding deve semear dados de exemplo de novo
-  if (typeof localStorage !== 'undefined') localStorage.removeItem(SEED_EXAMPLES_FLAG);
+  // Limpa todo o localStorage do app (cofre/senha lembrada, push,
+  // aparelho, avisos, banner, store) — inclusive a flag de exemplos,
+  // para o re-onboarding semear dados de exemplo de novo.
+  if (typeof localStorage !== 'undefined') {
+    for (const key of WIPE_LOCAL_STORAGE_KEYS) localStorage.removeItem(key);
+  }
 }
 
 /** Dump completo de todas as tabelas — usado por backup JSON e restauração */
@@ -335,7 +359,12 @@ export interface FullDump {
   attachments: Attachment[];
   xpEvents: XPEvent[];
   achievements: AchievementRecord[];
-  backups: LocalBackup[];
+  /**
+   * Legado: dumps antigos embutiam a tabela de backups (cada backup
+   * carregava os anteriores, inflando backup/sync). dumpAll NÃO inclui
+   * mais; a restauração ignora o campo quando presente.
+   */
+  backups?: LocalBackup[];
   templates: EntryTemplate[];
   /** Tombstones — sincronizados com o vault e backups completos */
   deletedLog?: DeletedLogEntry[];
@@ -356,7 +385,6 @@ export async function dumpAll(): Promise<FullDump> {
     attachments,
     xpEvents,
     achievements,
-    backups,
     templates,
     deletedLog,
     dreamDeposits,
@@ -372,7 +400,6 @@ export async function dumpAll(): Promise<FullDump> {
     db.attachments.toArray(),
     db.xpEvents.toArray(),
     db.achievements.toArray(),
-    db.backups.toArray(),
     db.templates.toArray(),
     db.deletedLog.toArray(),
     db.dreamDeposits.toArray(),
@@ -391,7 +418,6 @@ export async function dumpAll(): Promise<FullDump> {
     attachments,
     xpEvents,
     achievements,
-    backups,
     templates,
     deletedLog,
     dreamDeposits,

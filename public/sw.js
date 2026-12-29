@@ -11,15 +11,30 @@
  *  - Demais GETs: stale-while-revalidate simples.
  */
 
-const CACHE = 'diario-riqueza-v3';
+const CACHE = 'diario-riqueza-v4';
 const PRECACHE = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
-      .then((cache) => cache.addAll(PRECACHE))
-      .catch(() => undefined)
+      .then(async (cache) => {
+        // Precache item a item: 1 asset falhando não derruba o install,
+        // mas a falha fica REGISTRADA (console) e ganha uma 2ª tentativa
+        // — nunca ativar em silêncio sem o shell offline.
+        for (const url of PRECACHE) {
+          try {
+            await cache.add(url);
+          } catch (err) {
+            console.warn('[sw] precache falhou, tentando de novo:', url, err);
+            try {
+              await cache.add(url);
+            } catch (err2) {
+              console.warn('[sw] precache falhou de novo (segue sem o asset):', url, err2);
+            }
+          }
+        }
+      })
       .then(() => self.skipWaiting()),
   );
 });
@@ -38,6 +53,16 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+
+  // Sync/push/webhook: NUNCA cachear (envelope cifrado e respostas
+  // no-store fora do Cache Storage) — rede direta, sem respondWith.
+  if (
+    url.pathname === '/api/sync' ||
+    url.pathname.startsWith('/api/push/') ||
+    url.pathname.startsWith('/api/cakto/')
+  ) {
+    return;
+  }
 
   // Navegações: rede primeiro, cache como fallback
   if (request.mode === 'navigate') {

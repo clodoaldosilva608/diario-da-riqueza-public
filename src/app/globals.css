@@ -103,7 +103,7 @@
   --card-foreground: #18181b;
   --popover: #ffffff;
   --popover-foreground: #18181b;
-  --primary: #a07f1c;
+  --primary: #7d6210;
   --primary-foreground: #fffdf5;
   --secondary: #efede6;
   --secondary-foreground: #27272a;
@@ -114,22 +114,25 @@
   --destructive: #dc2626;
   --border: #e2e0d8;
   --input: #d8d5cb;
-  --ring: #b08d28;
-  --chart-1: #b08d28;
+  --ring: #80650f;
+  --chart-1: #80650f;
   --chart-2: #059669;
   --chart-3: #d97706;
   --chart-4: #7c3aed;
   --chart-5: #e11d48;
   --sidebar: #f1efe9;
   --sidebar-foreground: #18181b;
-  --sidebar-primary: #b08d28;
+  --sidebar-primary: #7d6210;
   --sidebar-primary-foreground: #fffdf5;
   --sidebar-accent: #e7e4da;
   --sidebar-accent-foreground: #18181b;
   --sidebar-border: #e0ded4;
-  --sidebar-ring: #b08d28;
-  --gold: #a07f1c;
-  --gold-light: #c9a227;
+  --sidebar-ring: #80650f;
+  /* Dourado escurecido p/ texto ≥4,5:1 no claro (antes 3,5:1 e 2,24:1
+     sobre o fundo): gold 5,35:1, gold-light 5,13:1 sobre #f7f6f2.
+     Tema escuro intacto. */
+  --gold: #7d6210;
+  --gold-light: #80650f;
   --emerald-wealth: #059669;
   --loss: #dc2626;
   --navy-wealth: #1b2743;
@@ -290,4 +293,18 @@
   .planos-reveal {
     animation: none;
   }
+}
+
+/* Tema claro: botão dourado sólido leva texto branco (preto sobre o
+   dourado escurecido cairia p/ ~3,6:1); no escuro segue preto. */
+.light .bg-gold,
+.light .hover\:bg-gold-light:hover {
+  color: #fffdf5;
+}
+/* Gradiente dourado legível sobre papel (o padrão é p/ fundo escuro) */
+.light .gold-gradient-text {
+  background: linear-gradient(135deg, #80650f 0%, #7d6210 45%, #665208 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }

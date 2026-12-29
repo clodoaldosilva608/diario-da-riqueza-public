@@ -12,10 +12,12 @@
 
 import { listDrProducts } from '@/lib/cakto-server';
 import { BRL, CaktoError, StatusBadge, Td } from '../ui';
+import { requireAdmin } from '@/lib/admin-auth';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminProductsPage() {
+  await requireAdmin(); // defesa em profundidade (layout também exige)
   let data: Awaited<ReturnType<typeof listDrProducts>> | null = null;
   let error: unknown = null;
   try {

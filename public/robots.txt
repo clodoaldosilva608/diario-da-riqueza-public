@@ -1,6 +1,7 @@
 # Diário da Riqueza — robots
-# O app é 100% local (sem contas); as únicas rotas privadas são o painel
-# administrativo e as APIs de integração — ambas fora dos índices.
+# App local-first: dados no dispositivo, com recursos opcionais de
+# servidor (sync cifrado, push, mural de fundadores). As rotas privadas
+# são o painel administrativo e as APIs — ambas fora dos índices.
 User-agent: Googlebot
 Allow: /
 Disallow: /admin

@@ -37,7 +37,7 @@ import { WHATSAPP_URL } from '@/lib/contact';
 import { useProfile, useBackups } from '@/hooks/useData';
 import { wipeAllData } from '@/db';
 import {
-  updateProfile, createBackup, restoreFromJSON, deleteBackup,
+  updateProfile, createBackup, restoreFromJSON, deleteBackup, getBackupJSON,
   restoreFromPickedFile,
 } from '@/db/actions';
 import { useBackups as listFolderBackups } from '@/filesystem/backup-list';
@@ -46,7 +46,7 @@ import {
   readBackupFile, SUBFOLDERS,
 } from '@/filesystem';
 import { exportData, type ExportScope } from '@/export';
-import { useAppStore } from '@/stores/useAppStore';
+import { useAppStore, resetAppStore } from '@/stores/useAppStore';
 import { requestNotificationPermission } from '@/hooks/useReminder';
 import { PushSettings } from './PushSettings';
 import { SyncSettings } from './SyncSettings';
@@ -306,7 +306,9 @@ export function SettingsView() {
                       className="h-7 text-xs"
                       onClick={async () => {
                         try {
-                          await restoreFromJSON(b.data);
+                          const json = b.id ? await getBackupJSON(b.id) : null;
+                          if (!json) throw new Error('backup não encontrado');
+                          await restoreFromJSON(json);
                           toast.success('Backup restaurado!');
                         } catch (e) {
                           toast.error('Backup inválido: ' + String(e));
@@ -685,8 +687,7 @@ export function SettingsView() {
               className="bg-destructive text-white hover:bg-destructive/90"
               onClick={async () => {
                 await wipeAllData();
-                store.setOnboarded(false);
-                store.setPrintPhysical(false);
+                resetAppStore();
                 toast.success('Dados apagados. Recomece quando quiser.');
               }}
             >

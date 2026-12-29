@@ -17,6 +17,7 @@ import { listAnnouncements, persistenceMode } from '@/lib/announcements-store';
 import { MetricCard, PageHeader } from '../ui';
 import { AnnouncementCard } from './announcement-card';
 import { AnnouncementForm } from './announcement-form';
+import { requireAdmin } from '@/lib/admin-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,6 +27,7 @@ export const metadata = {
 };
 
 export default async function AdminNoticiasPage() {
+  await requireAdmin(); // defesa em profundidade (layout também exige)
   const list = await listAnnouncements();
   const activeCount = list.filter((a) => a.active).length;
   const drafts = list.length - activeCount;

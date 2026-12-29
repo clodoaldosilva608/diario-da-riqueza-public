@@ -5,7 +5,7 @@
  * Boas-vindas → Identidade → Meta financeira → Pasta no dispositivo → Tema.
  */
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import {
@@ -36,6 +36,17 @@ export function Onboarding() {
   const [folderName, setFolderName] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // A11y: ao trocar de passo, foco vai p/ o título e o passo é anunciado
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const firstStepRef = useRef(true);
+  useEffect(() => {
+    if (firstStepRef.current) {
+      firstStepRef.current = false;
+      return;
+    }
+    headingRef.current?.focus({ preventScroll: true });
+  }, [step]);
+
   const setOnboarded = useAppStore((s) => s.setOnboarded);
   const setTourDone = useAppStore((s) => s.setTourDone);
   const setFolder = useAppStore((s) => s.setFolder);
@@ -48,6 +59,13 @@ export function Onboarding() {
     (step === 2 && parseBRLNumber(goal) > 0 && targetDate.length === 10) ||
     step === 3 ||
     step === 4;
+
+  // Motivo do "Avançar" desabilitado (visível + aria-describedby)
+  const nextHint = canNext
+    ? null
+    : step === 1
+      ? 'Preencha seu nome e o nome do diário (mínimo 2 letras cada) para avançar.'
+      : 'Informe o valor da meta e a data-alvo para avançar.';
 
   async function handleConnectFolder() {
     setBusy(true);
@@ -98,8 +116,20 @@ export function Onboarding() {
 
       <Card className="relative w-full max-w-xl border-gold/25 shadow-2xl shadow-gold/5">
         <CardContent className="p-6 sm:p-10">
+          {/* Anúncio do passo p/ leitores de tela */}
+          <p className="sr-only" role="status" aria-live="polite">
+            Passo {step + 1} de {STEPS.length}: {STEPS[step]}
+          </p>
           {/* Indicador de passos */}
-          <div className="mb-8 flex items-center gap-2">
+          <div
+            className="mb-8 flex items-center gap-2"
+            role="progressbar"
+            aria-label="Progresso da configuração inicial"
+            aria-valuemin={1}
+            aria-valuemax={STEPS.length}
+            aria-valuenow={step + 1}
+            aria-valuetext={`Passo ${step + 1} de ${STEPS.length}: ${STEPS[step]}`}
+          >
             {STEPS.map((s, i) => (
               <div key={s} className="flex flex-1 items-center gap-2">
                 <div
@@ -126,7 +156,7 @@ export function Onboarding() {
                   <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl border border-gold/40 bg-gold/10 shadow-lg shadow-gold/10">
                     <BookOpenCheck className="h-10 w-10 text-gold" />
                   </div>
-                  <h1 className="mt-6 font-display text-4xl font-black gold-gradient-text">
+                  <h1 ref={headingRef} tabIndex={-1} className="mt-6 font-display text-4xl font-black gold-gradient-text outline-none">
                     Diário da Riqueza
                   </h1>
                   <p className="mt-3 text-muted-foreground">
@@ -161,7 +191,7 @@ export function Onboarding() {
               {step === 1 && (
                 <div className="space-y-5">
                   <div>
-                    <h2 className="font-display text-2xl font-bold">Vamos começar</h2>
+                    <h2 ref={headingRef} tabIndex={-1} className="font-display text-2xl font-bold outline-none">Vamos começar</h2>
                     <p className="mt-1 text-sm text-muted-foreground">
                       Nenhuma conta, nenhum servidor. Tudo é criado aqui no seu dispositivo.
                     </p>
@@ -192,7 +222,7 @@ export function Onboarding() {
               {step === 2 && (
                 <div className="space-y-5">
                   <div>
-                    <h2 className="font-display text-2xl font-bold">Sua meta financeira</h2>
+                    <h2 ref={headingRef} tabIndex={-1} className="font-display text-2xl font-bold outline-none">Sua meta financeira</h2>
                     <p className="mt-1 text-sm text-muted-foreground">
                       Clareza é o primeiro passo. Defina o valor e a data-alvo.
                     </p>
@@ -226,7 +256,7 @@ export function Onboarding() {
               {step === 3 && (
                 <div className="space-y-5">
                   <div>
-                    <h2 className="font-display text-2xl font-bold">Sua pasta no dispositivo</h2>
+                    <h2 ref={headingRef} tabIndex={-1} className="font-display text-2xl font-bold outline-none">Sua pasta no dispositivo</h2>
                     <p className="mt-1 text-sm text-muted-foreground">
                       O app criará a estrutura <code className="text-gold">Diario_da_Riqueza</code> com
                       subpastas <code className="text-gold">Backups</code>,{' '}
@@ -293,12 +323,12 @@ export function Onboarding() {
               {step === 4 && (
                 <div className="space-y-5">
                   <div>
-                    <h2 className="font-display text-2xl font-bold">Aparência</h2>
+                    <h2 ref={headingRef} tabIndex={-1} className="font-display text-2xl font-bold outline-none">Aparência</h2>
                     <p className="mt-1 text-sm text-muted-foreground">
                       O modo escuro premium é o padrão. Você pode trocar quando quiser.
                     </p>
                   </div>
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-2 gap-4" role="radiogroup" aria-label="Tema do aplicativo">
                     {(
                       [
                         ['dark', 'Escuro Premium', <Moon key="m" className="h-5 w-5" />],
@@ -308,6 +338,9 @@ export function Onboarding() {
                       <button
                         key={mode}
                         type="button"
+                        role="radio"
+                        aria-checked={theme === mode}
+                        aria-label={label}
                         onClick={() => setTheme(mode)}
                         className={cn(
                           'flex flex-col items-center gap-2 rounded-2xl border p-6 transition-all',
@@ -336,6 +369,12 @@ export function Onboarding() {
             </motion.div>
           </AnimatePresence>
 
+          {nextHint && (
+            <p id="ob-next-hint" className="mt-6 text-sm text-muted-foreground" role="note">
+              {nextHint}
+            </p>
+          )}
+
           {/* Navegação */}
           <div className="mt-8 flex items-center justify-between gap-3">
             <Button
@@ -349,6 +388,7 @@ export function Onboarding() {
               <Button
                 onClick={() => setStep((s) => s + 1)}
                 disabled={!canNext}
+                aria-describedby={nextHint ? 'ob-next-hint' : undefined}
                 className="min-w-32 bg-gold text-black hover:bg-gold-light"
               >
                 Avançar <ArrowRight className="ml-1 h-4 w-4" />

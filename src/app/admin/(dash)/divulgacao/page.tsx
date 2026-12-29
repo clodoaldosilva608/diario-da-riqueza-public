@@ -12,6 +12,7 @@
 import { MARKETING_POSTS, MARKETING_SIZE } from '@/lib/marketing-posts';
 import { MetricCard, PageHeader } from '../ui';
 import { DivulgacaoToolbar, PostCard } from './post-card';
+import { requireAdmin } from '@/lib/admin-auth';
 
 const USAGE_TIPS: [string, string][] = [
   ['Ordem sugerida', '1 postagem por dia, seguindo a numeração 01 → 20 — são 20 dias de conteúdo.'],
@@ -20,7 +21,8 @@ const USAGE_TIPS: [string, string][] = [
   ['Formato', 'Todas as artes são quadradas 1080×1080: funcionam no feed do Instagram, Facebook, LinkedIn, X e WhatsApp Status.'],
 ];
 
-export default function AdminDivulgacaoPage() {
+export default async function AdminDivulgacaoPage() {
+  await requireAdmin(); // defesa em profundidade (layout também exige)
   const groups = [...new Set(MARKETING_POSTS.map((p) => p.group))];
 
   return (

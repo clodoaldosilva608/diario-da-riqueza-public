@@ -16,7 +16,7 @@ import {
   CAKTO_TIERS, CAKTO_WEBHOOK_EVENTS, caktoCheckoutUrl,
 } from '@/lib/cakto';
 import { caktoConfigured } from '@/lib/cakto-server';
-import { adminConfigured } from '@/lib/admin-auth';
+import { adminConfigured, requireAdmin } from '@/lib/admin-auth';
 import { PageHeader, StatusBadge } from '../ui';
 
 export const dynamic = 'force-dynamic';
@@ -40,6 +40,7 @@ function ConfigRow({
 }
 
 export default async function AdminSettingsPage() {
+  await requireAdmin(); // defesa em profundidade (layout também exige)
   const cakto = caktoConfigured();
   const admin = adminConfigured();
   const webhookToken = Boolean(process.env.CAKTO_WEBHOOK_TOKEN);

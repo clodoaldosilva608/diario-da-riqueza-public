@@ -66,8 +66,8 @@ function authenticate(request: Request): AuthResult {
 
 function authError(result: Exclude<AuthResult, 'ok'>) {
   return result === 'not_configured'
-    ? NextResponse.json({ error: 'webhook_not_configured' }, { status: 503 })
-    : NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+    ? NextResponse.json({ error: 'webhook_not_configured' }, { status: 503, headers: { 'Cache-Control': 'no-store' } })
+    : NextResponse.json({ error: 'unauthorized' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
 }
 
 export async function POST(request: Request) {
@@ -76,28 +76,28 @@ export async function POST(request: Request) {
 
   const declared = Number(request.headers.get('content-length') ?? '0');
   if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
-    return NextResponse.json({ error: 'payload_too_large' }, { status: 413 });
+    return NextResponse.json({ error: 'payload_too_large' }, { status: 413, headers: { 'Cache-Control': 'no-store' } });
   }
 
   let raw: string;
   try {
     raw = await request.text();
   } catch {
-    return NextResponse.json({ error: 'invalid_body' }, { status: 400 });
+    return NextResponse.json({ error: 'invalid_body' }, { status: 400, headers: { 'Cache-Control': 'no-store' } });
   }
   if (Buffer.byteLength(raw, 'utf8') > MAX_BODY_BYTES) {
-    return NextResponse.json({ error: 'payload_too_large' }, { status: 413 });
+    return NextResponse.json({ error: 'payload_too_large' }, { status: 413, headers: { 'Cache-Control': 'no-store' } });
   }
 
   let payload: unknown;
   try {
     payload = JSON.parse(raw);
   } catch {
-    return NextResponse.json({ error: 'invalid_json' }, { status: 400 });
+    return NextResponse.json({ error: 'invalid_json' }, { status: 400, headers: { 'Cache-Control': 'no-store' } });
   }
 
   if (!looksLikeCaktoEvent(payload)) {
-    return NextResponse.json({ error: 'invalid_shape' }, { status: 422 });
+    return NextResponse.json({ error: 'invalid_shape' }, { status: 422, headers: { 'Cache-Control': 'no-store' } });
   }
 
   const record = extractCaktoWebhookRecord(payload);
@@ -122,6 +122,7 @@ export async function POST(request: Request) {
     {
       headers: {
         'X-Cakto-Webhook-Stored': result.stored ? 'true' : 'false',
+        'Cache-Control': 'no-store',
       },
     },
   );
@@ -131,5 +132,8 @@ export async function GET(request: Request) {
   const auth = authenticate(request);
   if (auth !== 'ok') return authError(auth);
   // Diagnóstico só para quem tem o token
-  return NextResponse.json({ ok: true, configured: true, storage: remoteMode() });
+  return NextResponse.json(
+    { ok: true, configured: true, storage: remoteMode() },
+    { headers: { 'Cache-Control': 'no-store' } },
+  );
 }

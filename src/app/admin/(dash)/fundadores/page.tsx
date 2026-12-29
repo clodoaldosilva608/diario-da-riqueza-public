@@ -21,10 +21,12 @@ import {
 import {
   CaktoError, DateTime, MetricCard, PageHeader, StatusBadge, Td,
 } from '../ui';
+import { requireAdmin } from '@/lib/admin-auth';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminFoundersPage() {
+  await requireAdmin(); // defesa em profundidade (layout também exige)
   let error: unknown = null;
   let all: Awaited<ReturnType<typeof listSubscriptions>>['data'] = [];
   let wall: Awaited<ReturnType<typeof getFounders>> = [];

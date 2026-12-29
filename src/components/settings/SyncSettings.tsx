@@ -112,7 +112,7 @@ export function SyncSettings() {
     void checkCloud(vaultId);
     if (json.persistence === 'memoria') {
       toast.warning(
-        'Servidor sem persistência permanente (KV não configurado) — configure KV_REST_API_URL/TOKEN na Vercel para a nuvem sobreviver a reinícios.',
+        'Servidor sem persistência permanente (armazenamento remoto Blob/KV não configurado) — configure a persistência remota (Blob ou KV) na Vercel para a nuvem sobreviver a reinícios.',
         { duration: 9000 },
       );
     } else {
