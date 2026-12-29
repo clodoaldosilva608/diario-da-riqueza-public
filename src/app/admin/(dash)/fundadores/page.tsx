@@ -141,12 +141,12 @@ export default async function AdminFoundersPage() {
             <h2 id="assinaturas-reais" className="mb-3 font-display text-lg font-bold">
               Assinaturas reais (Cakto)
             </h2>
-            <div className="overflow-x-auto rounded-2xl border border-border">
-              <table className="w-full min-w-[720px] text-sm">
+            <div className="max-w-full overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
+              <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-border bg-muted/40 text-left">
                     {['Nome no mural', 'Recorrência', 'Status', 'Situação no mural', 'Criada em', 'Último evento'].map((h) => (
-                      <th key={h} className="whitespace-nowrap px-4 py-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      <th key={h} className="px-3 py-3 sm:px-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         {h}
                       </th>
                     ))}
@@ -184,10 +184,10 @@ export default async function AdminFoundersPage() {
                           </Td>
                           <Td><StatusBadge status={s.status} /></Td>
                           <Td className={`text-xs font-semibold ${situation[1]}`}>{situation[0]}</Td>
-                          <Td className="whitespace-nowrap text-xs text-muted-foreground">
+                          <Td className="text-xs text-muted-foreground">
                             {DateTime(s.createdAt ?? s.created_at)}
                           </Td>
-                          <Td className="whitespace-nowrap text-xs text-muted-foreground">
+                          <Td className="text-xs text-muted-foreground">
                             {DateTime(updatedAtRaw)}
                           </Td>
                         </tr>

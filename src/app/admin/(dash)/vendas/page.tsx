@@ -152,11 +152,11 @@ export default async function AdminOrdersPage({
                   <Td className="font-mono text-xs">{String(o.refId ?? o.id ?? '—')}</Td>
                   <Td className="max-w-40 truncate">{name ?? '—'}</Td>
                   <Td className="max-w-52 truncate">{pname ?? '—'}</Td>
-                  <Td className="whitespace-nowrap font-semibold">{BRL(o.amount ?? o.baseAmount)}</Td>
+                  <Td className="font-semibold">{BRL(o.amount ?? o.baseAmount)}</Td>
                   <Td>{o.installments ?? 1}×</Td>
                   <Td className="text-xs text-muted-foreground">{o.paymentMethod ?? '—'}</Td>
                   <Td><StatusBadge status={o.status} /></Td>
-                  <Td className="whitespace-nowrap text-xs text-muted-foreground">
+                  <Td className="text-xs text-muted-foreground">
                     {DateTime(o.createdAt)}
                   </Td>
                 </tr>

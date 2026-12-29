@@ -192,7 +192,7 @@ export default async function AdminDashboardPage() {
       <div className="grid gap-6 xl:grid-cols-5">
         <section
           aria-labelledby="receita-mes"
-          className="rounded-2xl border border-border bg-card p-5 xl:col-span-3"
+          className="rounded-3xl border border-border bg-card p-5 shadow-sm xl:col-span-3"
         >
           <h2 id="receita-mes" className="font-display text-lg font-bold">
             Receita aprovada por mês
@@ -205,7 +205,7 @@ export default async function AdminDashboardPage() {
 
         <section
           aria-labelledby="subs-status"
-          className="rounded-2xl border border-border bg-card p-5 xl:col-span-2"
+          className="rounded-3xl border border-border bg-card p-5 shadow-sm xl:col-span-2"
         >
           <h2 id="subs-status" className="font-display text-lg font-bold">
             Assinaturas por status
@@ -275,10 +275,10 @@ export default async function AdminDashboardPage() {
                 <Td className="font-mono text-xs">{String(o.refId ?? o.id ?? '—')}</Td>
                 <Td className="max-w-40 truncate">{name ?? '—'}</Td>
                 <Td className="max-w-52 truncate">{pname ?? '—'}</Td>
-                <Td className="whitespace-nowrap font-semibold">{BRL(o.amount ?? o.baseAmount)}</Td>
+                <Td className="font-semibold">{BRL(o.amount ?? o.baseAmount)}</Td>
                 <Td className="text-xs text-muted-foreground">{o.paymentMethod ?? '—'}</Td>
                 <Td><StatusBadge status={o.status} /></Td>
-                <Td className="whitespace-nowrap text-xs text-muted-foreground">
+                <Td className="text-xs text-muted-foreground">
                   {DateTime(o.createdAt)}
                 </Td>
               </tr>

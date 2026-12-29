@@ -11,7 +11,7 @@
  */
 
 import { listDrProducts } from '@/lib/cakto-server';
-import { BRL, CaktoError, StatusBadge, Td } from '../ui';
+import { BRL, CaktoError, PageHeader, StatusBadge, Td } from '../ui';
 import { requireAdmin } from '@/lib/admin-auth';
 
 export const dynamic = 'force-dynamic';
@@ -28,25 +28,17 @@ export default async function AdminProductsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-2xl font-bold">Produtos</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Catálogo do Diário da Riqueza na Cakto — os outros produtos da
-          conta (Destrava, ResíduoZero, PsicoRisk e afins) não aparecem
-          aqui. Alterações estruturais continuam no painel da Cakto — aqui é
-          leitura e conferência.
-        </p>
-      </div>
+      <PageHeader title="Produtos" description="Catálogo do Diário da Riqueza na Cakto — os outros produtos da conta (Destrava, ResíduoZero, PsicoRisk e afins) não aparecem aqui. Alterações estruturais continuam no painel da Cakto — aqui é leitura e conferência." />
 
       {error ? (
         <CaktoError error={error} />
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-border">
-          <table className="w-full min-w-[760px] text-sm">
+        <div className="max-w-full overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
+          <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border bg-muted/40 text-left">
                 {['Produto', 'Tipo', 'Preço', 'Status', 'Métodos', 'Página de vendas'].map((h) => (
-                  <th key={h} className="whitespace-nowrap px-4 py-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <th key={h} className="px-3 py-3 sm:px-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     {h}
                   </th>
                 ))}
@@ -71,7 +63,7 @@ export default async function AdminProductsPage() {
                     <Td className="text-xs">
                       {p.type === 'subscription' ? 'assinatura' : 'único'}
                     </Td>
-                    <Td className="whitespace-nowrap font-semibold">{BRL(p.price)}</Td>
+                    <Td className="font-semibold">{BRL(p.price)}</Td>
                     <Td><StatusBadge status={p.status} /></Td>
                     <Td className="text-xs text-muted-foreground">
                       {(p.paymentMethods ?? []).join(', ') || '—'}

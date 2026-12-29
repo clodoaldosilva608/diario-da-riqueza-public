@@ -34,12 +34,16 @@ export default async function AdminLoginPage({
   const { erro } = await searchParams;
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-background px-4">
-      <div className="w-full max-w-sm rounded-3xl border border-border bg-card p-8">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-gold/40 bg-gold/10">
-          <KeyRound className="h-7 w-7 text-gold" aria-hidden="true" />
+    <main className="relative flex min-h-dvh items-center justify-center overflow-x-clip bg-background px-4 py-10">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+        <div className="absolute -top-32 left-1/2 h-72 w-[36rem] max-w-none -translate-x-1/2 rounded-full bg-gold/15 blur-3xl" />
+        <div className="absolute bottom-0 right-0 h-56 w-56 rounded-full bg-emerald-500/10 blur-3xl" />
+      </div>
+      <div className="relative w-full max-w-sm rounded-[2rem] border border-border bg-card/90 p-8 shadow-[0_32px_80px_-32px_rgba(0,0,0,0.5)] backdrop-blur">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-gold-light to-gold shadow-[0_14px_30px_-10px_var(--gold)]">
+          <KeyRound className="h-8 w-8 text-black" aria-hidden="true" />
         </div>
-        <h1 className="mt-4 text-center font-display text-xl font-bold">
+        <h1 className="mt-5 text-center font-display text-2xl font-black tracking-tight">
           Painel administrativo
         </h1>
         <p className="mt-1 text-center text-sm text-muted-foreground">
@@ -47,7 +51,7 @@ export default async function AdminLoginPage({
         </p>
 
         {!adminConfigured() ? (
-          <div className="mt-6 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
+          <div className="mt-6 rounded-3xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
             <p className="flex items-center gap-2 font-semibold text-amber-500">
               <ShieldAlert className="h-4 w-4" aria-hidden="true" />
               Painel não configurado
@@ -76,7 +80,7 @@ export default async function AdminLoginPage({
                 autoComplete="username"
                 required
                 autoFocus
-                className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-gold/60 focus:ring-2 focus:ring-gold/20"
+                className="h-12 w-full rounded-2xl border border-border bg-background px-4 text-sm outline-none transition-shadow focus:border-gold/60 focus:ring-4 focus:ring-gold/15"
                 aria-describedby={erro ? 'login-erro' : undefined}
               />
             </div>
@@ -93,7 +97,7 @@ export default async function AdminLoginPage({
                 type="password"
                 autoComplete="current-password"
                 required
-                className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-gold/60 focus:ring-2 focus:ring-gold/20"
+                className="h-12 w-full rounded-2xl border border-border bg-background px-4 text-sm outline-none transition-shadow focus:border-gold/60 focus:ring-4 focus:ring-gold/15"
                 aria-describedby={erro ? 'login-erro' : undefined}
               />
             </div>
@@ -101,7 +105,7 @@ export default async function AdminLoginPage({
               <p
                 id="login-erro"
                 role="alert"
-                className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-500"
+                className="rounded-2xl border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-500"
               >
                 {erro === 'config'
                   ? 'Painel não configurado no servidor.'
@@ -112,7 +116,7 @@ export default async function AdminLoginPage({
             ) : null}
             <button
               type="submit"
-              className="h-11 w-full rounded-xl bg-gold text-base font-semibold text-black transition-colors hover:bg-gold-light"
+              className="h-12 w-full rounded-2xl bg-gradient-to-br from-gold-light to-gold text-base font-bold text-black shadow-[0_14px_30px_-12px_var(--gold)] transition-all hover:shadow-[0_18px_36px_-12px_var(--gold)] active:scale-[0.99]"
             >
               Entrar no painel
             </button>
