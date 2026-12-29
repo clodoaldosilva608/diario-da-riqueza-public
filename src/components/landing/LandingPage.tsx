@@ -17,7 +17,7 @@ import { motion } from 'framer-motion';
 // Animações: apenas no hero (acima da dobra). Seções abaixo são estáticas
 // para garantir visibilidade total em impressão, capturas de tela e bots.
 import {
-  ArrowRight, BookOpenCheck, CheckCircle2, CloudOff, ExternalLink, FileDown,
+  ArrowRight, BookOpenCheck, Crown, CheckCircle2, CloudOff, ExternalLink, FileDown,
   FileText, Flame, FolderSync, GraduationCap, HardDrive, HeartHandshake, Info,
   Link2, Mail, NotebookPen, PenLine, ScrollText, ShieldCheck, SlidersHorizontal,
   Sparkles, Target, TrendingUp, Trophy, Wallet, X,
@@ -700,6 +700,15 @@ export function LandingPage({ onEnter, enterLabel = 'Começar gratuitamente', on
                   >
                     <FileText className="h-4 w-4 text-gold" aria-hidden="true" />
                     Política de Privacidade
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/planos"
+                    className="inline-flex items-center gap-2 text-muted-foreground transition-colors hover:text-gold"
+                  >
+                    <Crown className="h-4 w-4 text-gold" aria-hidden="true" />
+                    Planos e teste PRO grátis
                   </Link>
                 </li>
                 <li>

@@ -51,6 +51,8 @@ export const SEED_EXAMPLES_FLAG = 'dr_seeded_examples';
 export const WIPE_LOCAL_STORAGE_KEYS = [
   SEED_EXAMPLES_FLAG,
   'dr_sync_vault',
+  'dr_pro_entitlement',
+  'dr_pro_autosync',
   'dr_push_subscription',
   'dr_device_id',
   'dr_vault_last_sync',

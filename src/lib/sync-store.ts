@@ -35,6 +35,9 @@ const FILE = path.join(DATA_DIR, 'sync-vaults.json');
 const KV_KEY_PREFIX = 'dr:sync:vault:';
 const INDEX_KEY = 'dr:sync:vault-index';
 const MAX_VAULTS = 2000;
+/** Backup versionado PRO: versões anteriores guardadas por cofre */
+const MAX_VERSIONS = 5;
+const VERSIONS_KEY_SUFFIX = ':versions';
 
 export interface SyncVault {
   vaultId: string;
@@ -44,7 +47,86 @@ export interface SyncVault {
 }
 
 let memoryMap = new Map<string, SyncVault>();
+let memoryVersions = new Map<string, SyncVault[]>();
 let memoryOnly = false;
+
+/**
+ * Guarda a versão anterior do cofre antes de sobrescrever (backup
+ * versionado do PRO). Best-effort: falha aqui nunca bloqueia o PUT —
+ * o sync manual gratuito continua igual. Versões idênticas ou muito
+ * próximas (<10 min da última guardada) não geram cópia nova.
+ */
+async function snapshotVersion(previous: SyncVault | null, nextBlob: string): Promise<void> {
+  if (!previous || previous.blob === nextBlob) return;
+  try {
+    if (remoteMode() !== 'nenhum') {
+      const key = KV_KEY_PREFIX + previous.vaultId + VERSIONS_KEY_SUFFIX;
+      const raw = await remoteGet(key);
+      let versions: SyncVault[] = [];
+      if (raw) {
+        const parsed = JSON.parse(raw) as unknown;
+        if (Array.isArray(parsed)) {
+          versions = parsed.filter(
+            (v): v is SyncVault =>
+              typeof (v as SyncVault)?.blob === 'string'
+              && typeof (v as SyncVault)?.updatedAt === 'string',
+          );
+        }
+      }
+      const last = versions[versions.length - 1];
+      if (last && Date.parse(previous.updatedAt) - Date.parse(last.updatedAt) < 10 * 60 * 1000) return;
+      versions.push(previous);
+      await remoteSet(key, JSON.stringify(versions.slice(-MAX_VERSIONS)));
+      return;
+    }
+    const versions = memoryVersions.get(previous.vaultId) ?? [];
+    const last = versions[versions.length - 1];
+    if (last && Date.parse(previous.updatedAt) - Date.parse(last.updatedAt) < 10 * 60 * 1000) return;
+    versions.push(previous);
+    memoryVersions.set(previous.vaultId, versions.slice(-MAX_VERSIONS));
+  } catch {
+    /* best-effort */
+  }
+}
+
+/** Metadados das versões guardadas (sem blob) — recurso PRO */
+export async function listVaultVersions(
+  vaultId: string,
+): Promise<Array<{ updatedAt: string }>> {
+  const versions = await loadVaultVersions(vaultId);
+  return versions.map((v) => ({ updatedAt: v.updatedAt }));
+}
+
+/** Envelope de uma versão anterior específica — recurso PRO */
+export async function getVaultVersion(
+  vaultId: string,
+  updatedAt: string,
+): Promise<SyncVault | null> {
+  const versions = await loadVaultVersions(vaultId);
+  return versions.find((v) => v.updatedAt === updatedAt) ?? null;
+}
+
+async function loadVaultVersions(vaultId: string): Promise<SyncVault[]> {
+  const id = normalizeVaultId(vaultId);
+  if (!isValidVaultId(id)) return [];
+  if (remoteMode() !== 'nenhum') {
+    const raw = await remoteGet(KV_KEY_PREFIX + id + VERSIONS_KEY_SUFFIX);
+    if (!raw) return [];
+    try {
+      const parsed = JSON.parse(raw) as unknown;
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(
+        (v): v is SyncVault =>
+          typeof (v as SyncVault)?.blob === 'string'
+          && typeof (v as SyncVault)?.iv === 'string'
+          && typeof (v as SyncVault)?.updatedAt === 'string',
+      );
+    } catch {
+      return [];
+    }
+  }
+  return memoryVersions.get(id) ?? [];
+}
 
 export function syncPersistenceMode(): 'kv' | 'blob' | 'arquivo' | 'memoria' {
   const remote = remoteMode();
@@ -136,6 +218,7 @@ export async function putVault(
     if (!existing && known && known.length >= MAX_VAULTS && !known.includes(id)) {
       return 'full';
     }
+    await snapshotVersion(existing, vault.blob);
     const ok = await remoteSet(KV_KEY_PREFIX + id, JSON.stringify(vault));
     if (ok) {
       memoryMap.set(id, vault);
@@ -155,6 +238,7 @@ export async function putVault(
 
   const map = await loadMap();
   if (!map.has(id) && map.size >= MAX_VAULTS) return 'full';
+  await snapshotVersion(map.get(id) ?? null, vault.blob);
   map.set(id, vault);
   memoryMap = map;
   try {

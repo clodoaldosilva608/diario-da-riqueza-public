@@ -17,8 +17,9 @@
  *   armazenamento remoto já usado pelo app (KV/Blob), quando houver;
  * - sem armazenamento configurado, loga o resumo de forma estruturada
  *   e responde stored:false — sem fingir persistência;
- * - NENHUM benefício é liberado pelo webhook: o Mural dos Fundadores
- *   lê o estado vivo da API da Cakto.
+ * - compra/renovação de plano PRO registra o direito de ativação
+ *   (hash, sem PII — src/lib/pro-server.ts) e reembolso/chargeback/
+ *   cancelamento revoga; o Mural lê o estado vivo da API da Cakto.
  *
  * GET exige o mesmo token (não expõe "configured" publicamente).
  */
@@ -28,6 +29,7 @@ import { createHash, timingSafeEqual } from 'crypto';
 import { looksLikeCaktoEvent } from '@/lib/cakto';
 import { extractCaktoWebhookRecord } from '@/lib/cakto-webhook';
 import { recordCaktoWebhookEvent } from '@/lib/cakto-webhook-store';
+import { applyProWebhook } from '@/lib/pro-server';
 import { remoteMode } from '@/lib/remote-store';
 
 export const dynamic = 'force-dynamic';
@@ -102,6 +104,8 @@ export async function POST(request: Request) {
 
   const record = extractCaktoWebhookRecord(payload);
   const result = await recordCaktoWebhookEvent(record);
+  // Direito PRO (grant/revoke) — resultado sem PII, só o estado.
+  const pro = await applyProWebhook(payload).catch(() => 'error' as const);
 
   // Log estruturado sem PII (visível nos logs da Vercel). Quando não há
   // armazenamento, este log é o único registro — e a resposta diz isso.
@@ -110,6 +114,7 @@ export async function POST(request: Request) {
     stored: result.stored,
     duplicate: result.duplicate,
     storage: result.storage,
+    pro,
   }));
 
   return NextResponse.json(
@@ -118,6 +123,7 @@ export async function POST(request: Request) {
       event: record.event,
       stored: result.stored,
       duplicate: result.duplicate,
+      pro,
     },
     {
       headers: {

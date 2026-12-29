@@ -33,11 +33,31 @@ export default async function AdminProductsPage() {
       {error ? (
         <CaktoError error={error} />
       ) : (
+        <>
+        <p className="text-xs text-muted-foreground">
+          Origem: API da Cakto com as credenciais de produção, filtrada pela
+          lista oficial de IDs do projeto (apoios + planos PRO) — produto de
+          outra conta não entra, mesmo com nome parecido.
+          {data?.fetchedAt && (
+            <> Consulta em {new Date(data.fetchedAt).toLocaleString('pt-BR')}.</>
+          )}
+        </p>
+        {data && data.missingIds.length > 0 && (
+          <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm">
+            <p className="font-semibold">Atenção: {data.missingIds.length} produto(s) oficial(is) não voltaram da API.</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Isso acontece quando as credenciais Cakto de produção apontam
+              para outra conta/workspace. Gere credenciais novas na conta
+              certa e troque as variáveis na Vercel. IDs ausentes:{' '}
+              <span className="font-mono">{data.missingIds.join(', ')}</span>
+            </p>
+          </div>
+        )}
         <div className="max-w-full overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border bg-muted/40 text-left">
-                {['Produto', 'Tipo', 'Preço', 'Status', 'Métodos', 'Página de vendas'].map((h) => (
+                {['Produto', 'ID', 'Tipo', 'Preço', 'Status', 'Métodos', 'Página de vendas'].map((h) => (
                   <th key={h} className="px-3 py-3 sm:px-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     {h}
                   </th>
@@ -47,8 +67,9 @@ export default async function AdminProductsPage() {
             <tbody className="divide-y divide-border">
               {!data || data.data.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-muted-foreground">
-                    Nenhum produto do projeto na conta.
+                  <td colSpan={7} className="px-4 py-10 text-center text-muted-foreground">
+                    Nenhum produto oficial do projeto voltou da API — confira as
+                    credenciais Cakto de produção (podem ser de outra conta).
                   </td>
                 </tr>
               ) : (
@@ -59,6 +80,9 @@ export default async function AdminProductsPage() {
                       <p className="mt-0.5 max-w-md truncate text-xs text-muted-foreground">
                         {p.description ?? ''}
                       </p>
+                    </Td>
+                    <Td className="max-w-40 truncate font-mono text-[11px] text-muted-foreground" >
+                      {p.id}
                     </Td>
                     <Td className="text-xs">
                       {p.type === 'subscription' ? 'assinatura' : 'único'}
@@ -86,6 +110,7 @@ export default async function AdminProductsPage() {
             </tbody>
           </table>
         </div>
+        </>
       )}
     </div>
   );

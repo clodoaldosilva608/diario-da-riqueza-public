@@ -20,7 +20,7 @@
 import {
   FounderEntry, compareFounderChronology, formatSince,
   formatSupporterName, founderEligible, caktoProductIdOf, isDrProductId,
-  isDrProductName, isFounderProduct,
+  isFounderProduct, CAKTO_PRODUCT_IDS,
 } from './cakto';
 
 const CAKTO_API_BASE = 'https://api.cakto.com.br';
@@ -461,9 +461,14 @@ export async function cancelSubscription(id: string): Promise<boolean> {
  * apenas estas versões com escopo.
  */
 
-/** Produto pertence ao projeto? (ID conhecido OU nome do projeto) */
+/**
+ * Produto pertence ao projeto? SOMENTE pela allowlist estrita de IDs
+ * (apoios + planos PRO). O filtro por nome foi removido em 29/12/2026:
+ * as credenciais de produção enxergavam outra conta Cakto e produtos
+ * homônimos de lá apareciam no painel como se fossem desta conta.
+ */
 export function isDrProduct(p: CaktoProduct): boolean {
-  return isDrProductId(p.id) || isDrProductName(p.name);
+  return isDrProductId(p.id);
 }
 
 /** Pedido pertence a um produto do projeto? (estrito: desconhecido = fora) */
@@ -500,14 +505,26 @@ async function collectAll<T>(
   return all;
 }
 
-/** Produtos SOMENTE do projeto (catálogo completo, cacheado) */
-export async function listDrProducts(): Promise<CaktoList<CaktoProduct>> {
+export interface DrProductsResult extends CaktoList<CaktoProduct> {
+  /** quando a consulta à API foi feita (ISO) — origem visível no painel */
+  fetchedAt: string;
+  /** IDs da allowlist que a API NÃO devolveu (conta/credencial divergente?) */
+  missingIds: string[];
+}
+
+/** Produtos SOMENTE do projeto (allowlist, paginação completa, cacheado) */
+export async function listDrProducts(): Promise<DrProductsResult> {
   return cached(
     'dr:products', 5 * 60_000, 30 * 60_000,
     async () => {
-      const all = await collectAll((p) => listProducts(p, 50), 5);
+      const all = await collectAll((p) => listProducts(p, 50), 20);
       const data = all.filter(isDrProduct);
-      return { data, page: 1, pageSize: data.length, total: data.length, hasMore: false };
+      const found = new Set(data.map((p) => p.id));
+      const missingIds = CAKTO_PRODUCT_IDS.filter((id) => !found.has(id));
+      return {
+        data, page: 1, pageSize: data.length, total: data.length,
+        hasMore: false, fetchedAt: new Date().toISOString(), missingIds,
+      };
     },
   );
 }
