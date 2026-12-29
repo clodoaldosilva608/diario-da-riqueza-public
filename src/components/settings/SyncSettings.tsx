@@ -13,7 +13,7 @@
  *   (sobrescreve este dispositivo com a nuvem).
  */
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   CloudUpload, CloudDownload, Copy, KeyRound, Loader2, Link2Off, RefreshCcw,
@@ -34,6 +34,8 @@ import {
 } from '@/lib/sync/crypto';
 import { mergeDumps } from '@/lib/sync/merge';
 import { applyMergedDump } from '@/lib/sync/apply';
+import { isProActive, onProChanged, proAuthHeaders } from '@/lib/pro-client';
+import { Switch } from '@/components/ui/switch';
 
 const VAULT_STORAGE = 'dr_sync_vault';
 
@@ -74,6 +76,17 @@ export function SyncSettings() {
   const [joinPass, setJoinPass] = useState('');
   const [cloudUpdatedAt, setCloudUpdatedAt] = useState<string | null>(null);
   const [confirmReplace, setConfirmReplace] = useState(false);
+  const [pro, setPro] = useState(false);
+  const [autoSync, setAutoSync] = useState(false);
+  const [versions, setVersions] = useState<Array<{ updatedAt: string }> | null>(null);
+  const autoBusyRef = useRef(false);
+
+  useEffect(() => {
+    const refresh = () => setPro(isProActive());
+    refresh();
+    setAutoSync(localStorage.getItem('dr_pro_autosync') === '1');
+    return onProChanged(refresh);
+  }, []);
 
   useEffect(() => {
     const v = loadVaultRef();
@@ -197,6 +210,125 @@ export function SyncSettings() {
     } finally {
       setBusy('');
       setConfirmReplace(false);
+    }
+  }
+
+  /** Ciclo silencioso do sync automático PRO: baixa, mescla e reenvia. */
+  const autoCycle = useCallback(async (ref: VaultRef) => {
+    if (autoBusyRef.current) return;
+    autoBusyRef.current = true;
+    try {
+      const res = await fetch(
+        `/api/sync?vaultId=${encodeURIComponent(ref.vaultId)}`,
+        { cache: 'no-store' },
+      );
+      const json = (await res.json()) as {
+        found: boolean; iv?: string; blob?: string; updatedAt?: string;
+      };
+      if (json.found && json.iv && json.blob
+        && json.updatedAt !== ref.lastSyncedAt) {
+        const remote = (await decryptFromVault(
+          { iv: json.iv, blob: json.blob }, ref.passphrase, ref.vaultId,
+        )) as Parameters<typeof mergeDumps>[1];
+        const local = await dumpAll();
+        const { merged } = mergeDumps(local, remote);
+        await applyMergedDump(merged);
+      }
+      const dump = await dumpAll();
+      const envelope = await encryptForVault(dump, ref.passphrase, ref.vaultId);
+      const put = await fetch('/api/sync', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ vaultId: ref.vaultId, ...envelope }),
+      });
+      const putJson = (await put.json()) as { ok: boolean; updatedAt?: string };
+      if (putJson.ok) {
+        const next = {
+          ...ref,
+          lastSyncedAt: putJson.updatedAt ?? new Date().toISOString(),
+        };
+        localStorage.setItem(VAULT_STORAGE, JSON.stringify(next));
+        setVault(next);
+        setCloudUpdatedAt(next.lastSyncedAt);
+      }
+    } catch {
+      /* silencioso: próximo ciclo tenta de novo */
+    } finally {
+      autoBusyRef.current = false;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!vault || !pro || !autoSync) return;
+    void autoCycle(vault);
+    const timer = setInterval(() => {
+      const ref = loadVaultRef();
+      if (ref) void autoCycle(ref);
+    }, 5 * 60 * 1000);
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      const ref = loadVaultRef();
+      if (ref) void autoCycle(ref);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [vault?.vaultId, pro, autoSync, autoCycle]);
+
+  async function loadVersions() {
+    if (!vault) return;
+    try {
+      const res = await fetch(
+        `/api/sync?vaultId=${encodeURIComponent(vault.vaultId)}&versions=1`,
+        { cache: 'no-store', headers: proAuthHeaders() },
+      );
+      const json = (await res.json()) as {
+        found: boolean; versions?: Array<{ updatedAt: string }>; error?: string;
+      };
+      if (!res.ok || !json.found) {
+        toast.error(json.error ?? 'Não foi possível listar as versões.');
+        return;
+      }
+      setVersions(json.versions ?? []);
+      if ((json.versions ?? []).length === 0) {
+        toast.info('Ainda não há versões anteriores guardadas — elas nascem a cada envio que muda o cofre.');
+      }
+    } catch {
+      toast.error('Falha ao listar as versões.');
+    }
+  }
+
+  async function restoreVersion(updatedAt: string) {
+    if (!vault) return;
+    setBusy('merge');
+    try {
+      const res = await fetch(
+        `/api/sync?vaultId=${encodeURIComponent(vault.vaultId)}&version=${encodeURIComponent(updatedAt)}`,
+        { cache: 'no-store', headers: proAuthHeaders() },
+      );
+      const json = (await res.json()) as {
+        found: boolean; iv?: string; blob?: string; error?: string;
+      };
+      if (!res.ok || !json.found || !json.iv || !json.blob) {
+        toast.error(json.error ?? 'Versão não encontrada.');
+        return;
+      }
+      const remote = (await decryptFromVault(
+        { iv: json.iv, blob: json.blob }, vault.passphrase, vault.vaultId,
+      )) as Parameters<typeof mergeDumps>[1];
+      const local = await dumpAll();
+      const { merged, stats } = mergeDumps(local, remote);
+      await applyMergedDump(merged);
+      toast.success(
+        `Versão de ${fmtDateTime(updatedAt)} mesclada: +${stats.added} novos, ${stats.updated} atualizados. Nada foi apagado.`,
+        { duration: 7000 },
+      );
+    } catch {
+      toast.error('Falha ao restaurar a versão (senha do cofre confere?).');
+    } finally {
+      setBusy('');
     }
   }
 
@@ -386,6 +518,57 @@ export function SyncSettings() {
               <Button variant="ghost" onClick={disconnect}>
                 <Link2Off className="mr-1.5 h-4 w-4" /> Desconectar
               </Button>
+            </div>
+            <div className="space-y-3 rounded-xl border border-gold/30 p-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold">
+                    Sincronização automática {pro ? '' : '(PRO)'}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {pro
+                      ? 'Baixa, mescla e reenvia sozinho a cada 5 minutos e ao voltar ao app. Backup cifrado guarda as últimas 5 versões do cofre.'
+                      : 'No PRO (ou no teste gratuito de 14 dias), o app sincroniza sozinho entre aparelhos e guarda versões restauráveis do backup.'}
+                  </p>
+                </div>
+                <Switch
+                  checked={pro && autoSync}
+                  disabled={!pro}
+                  aria-label="Sincronização automática PRO"
+                  onCheckedChange={(v) => {
+                    setAutoSync(v);
+                    localStorage.setItem('dr_pro_autosync', v ? '1' : '0');
+                  }}
+                />
+              </div>
+              {pro && (
+                <div className="space-y-2">
+                  <Button variant="outline" size="sm" onClick={loadVersions}>
+                    Ver versões do backup
+                  </Button>
+                  {versions && versions.length > 0 && (
+                    <ul className="space-y-1.5">
+                      {[...versions].reverse().map((v) => (
+                        <li
+                          key={v.updatedAt}
+                          className="flex flex-wrap items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs"
+                        >
+                          <span>Versão de {fmtDateTime(v.updatedAt)}</span>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="ml-auto h-7"
+                            disabled={busy === 'merge'}
+                            onClick={() => restoreVersion(v.updatedAt)}
+                          >
+                            Mesclar esta versão
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
             </div>
             <p className="text-[11px] text-muted-foreground">
               "Mesclar" une os dois lados sem perder nada (o mais recente vence em

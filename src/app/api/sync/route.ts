@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server';
-import { getVault, putVault, syncPersistenceMode } from '@/lib/sync-store';
+import {
+  getVault, getVaultVersion, listVaultVersions, putVault, syncPersistenceMode,
+} from '@/lib/sync-store';
+import { validateProToken } from '@/lib/pro-server';
 import {
   isValidVaultId,
   normalizeVaultId,
@@ -61,6 +64,32 @@ export async function GET(req: Request) {
   const vaultId = normalizeVaultId(searchParams.get('vaultId') ?? '');
   if (!isValidVaultId(vaultId)) {
     return json({ found: false, error: 'Código de cofre inválido.' }, 400);
+  }
+  // Backup versionado é recurso PRO: listar/restaurar versões exige
+  // token PRO válido deste aparelho (trial incluso). O sync manual
+  // gratuito (GET/PUT do cofre atual) não muda.
+  const wantsVersions = searchParams.get('versions') === '1';
+  const versionAt = searchParams.get('version');
+  if (wantsVersions || versionAt) {
+    const token = req.headers.get('x-pro-token') ?? '';
+    const deviceId = req.headers.get('x-device-id') ?? '';
+    const activation = token && deviceId
+      ? await validateProToken(token, deviceId)
+      : null;
+    if (!activation) {
+      return json(
+        { found: false, error: 'Backup versionado é um recurso PRO. Ative o PRO ou o teste gratuito para usar.' },
+        403,
+      );
+    }
+    if (wantsVersions) {
+      return json({ found: true, versions: await listVaultVersions(vaultId) });
+    }
+    const version = await getVaultVersion(vaultId, versionAt ?? '');
+    if (!version) return json({ found: false });
+    return json({
+      found: true, updatedAt: version.updatedAt, iv: version.iv, blob: version.blob,
+    });
   }
   try {
     const vault = await getVault(vaultId);

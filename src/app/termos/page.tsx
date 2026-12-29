@@ -3,6 +3,7 @@ import Link from "next/link";
 import {
   ArrowLeft,
   Ban,
+  Crown,
   FileText,
   Gavel,
   HandCoins,
@@ -57,7 +58,7 @@ const SECTIONS: {
     icon: HandCoins,
     title: "4. Apoios e assinatura Fundador",
     paragraphs: [
-      "O uso do aplicativo é gratuito e completo. Os apoios existem para quem quer sustentar o projeto: valores únicos (R$ 5, R$ 15 e R$ 50) ou a assinatura mensal Apoiador Fundador (R$ 9,90/mês). No checkout da Cakto soma uma taxa de R$ 0,99 por cobrança, então os totais pagos são R$ 5,99, R$ 15,99, R$ 50,99 e R$ 10,89/mês, respectivamente. A assinatura dá direito ao nome abreviado no Mural dos Fundadores enquanto estiver ativa. Também é possível apoiar via Pix direto para o criador, com valor livre e sem a taxa da Cakto; o Pix direto não gera nome no mural.",
+      "O núcleo do aplicativo é gratuito e útil para sempre — lançar, metas, orçamento, diário e exportação dos seus dados não dependem de pagamento. Os apoios existem para quem quer sustentar o projeto: valores únicos (R$ 5, R$ 15 e R$ 50) ou a assinatura mensal Apoiador Fundador (R$ 9,90/mês). No checkout da Cakto soma uma taxa de R$ 0,99 por cobrança, então os totais pagos são R$ 5,99, R$ 15,99, R$ 50,99 e R$ 10,89/mês, respectivamente. A assinatura dá direito ao nome abreviado no Mural dos Fundadores enquanto estiver ativa. Também é possível apoiar via Pix direto para o criador, com valor livre e sem a taxa da Cakto; o Pix direto não gera nome no mural.",
       "O processamento de todos os pagamentos é feito pela Cakto, nossa plataforma de pagamentos. As regras de cobrança, segurança de transação e reembolso seguem as políticas da Cakto aplicáveis a cada meio de pagamento.",
     ],
     list: [
@@ -77,9 +78,19 @@ const SECTIONS: {
     ],
   },
   {
+    id: "pro",
+    icon: Crown,
+    title: "6. Plano PRO e teste gratuito",
+    paragraphs: [
+      "O PRO é um plano pago opcional de conveniência: sincronização automática contínua entre aparelhos e backup cifrado com versões restauráveis. Preços: PRO Mensal R$ 19,90/mês, PRO Anual R$ 119,90/ano e Mestre Vitalício R$ 299,00 em pagamento único (coorte fundadora limitada). No checkout da Cakto soma a taxa de R$ 0,99 por cobrança — totais de R$ 20,89/mês, R$ 120,89/ano e R$ 299,99, respectivamente. Detalhes em /planos.",
+      "O teste gratuito do PRO dura 14 dias, sem cartão e sem cobrança automática ao final: terminado o teste, o plano grátis continua com todos os seus dados. A ativação do PRO pago é feita no app com o e-mail da compra e o código do pedido, em até 3 aparelhos, sem conta de usuário.",
+      "Cancelamento a qualquer momento pela Cakto; o acesso PRO vale até o fim do período já pago. Reembolso em até 7 dias da compra, conforme o Código de Defesa do Consumidor. Se o plano vencer, for cancelado ou reembolsado, apenas os recursos PRO pausam — seus dados nunca são apagados por falta de pagamento, e a exportação continua sempre liberada.",
+    ],
+  },
+  {
     id: "mudancas",
     icon: RefreshCcw,
-    title: "6. Mudanças nestes Termos",
+    title: "7. Mudanças nestes Termos",
     paragraphs: [
       "O projeto evolui com o apoio da comunidade, e estes Termos podem ser atualizados para refletir novos recursos ou orientações. A versão vigente estará sempre nesta página, com a data de revisão indicada. Mudanças que afetem assinaturas serão comunicadas com antecedência razoável pelo canal disponível (e-mail cadastrado na plataforma de pagamento).",
       "Se após uma mudança você não concordar com os novos termos, pode encerrar o uso do app e, sendo apoiador, cancelar a assinatura sem custo adicional.",
@@ -88,7 +99,7 @@ const SECTIONS: {
   {
     id: "contato-termos",
     icon: FileText,
-    title: "7. Contato",
+    title: "8. Contato",
     paragraphs: [
       "Questões sobre estes Termos, cobranças, cancelamentos ou o mural de fundadores: clodoaldo608@gmail.com. Respondemos com atenção — o projeto vive do relacionamento direto com quem o sustenta.",
     ],

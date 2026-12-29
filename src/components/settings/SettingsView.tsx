@@ -50,6 +50,7 @@ import { useAppStore, resetAppStore } from '@/stores/useAppStore';
 import { requestNotificationPermission } from '@/hooks/useReminder';
 import { PushSettings } from './PushSettings';
 import { SyncSettings } from './SyncSettings';
+import { ProSettings } from './ProSettings';
 import { countExampleData, clearExampleData } from '@/db/seed';
 import type { ExportFormat } from '@/types';
 
@@ -500,6 +501,9 @@ export function SettingsView() {
 
       {/* ===================== PUSH (APP FECHADO) ===================== */}
       <PushSettings />
+
+      {/* ===================== PLANO PRO / TESTE ===================== */}
+      <ProSettings />
 
       {/* ===================== SYNC MULTI-DISPOSITIVO E2E ===================== */}
       <SyncSettings />

@@ -40,10 +40,81 @@ export const CAKTO_PRODUCT_MIN_ID = '89a28c15-75b2-4d24-8f07-1413a9989aef';
 export const CAKTO_PRODUCT_15_ID = '8a75ab17-789d-411a-831a-e032b82b2449';
 export const CAKTO_PRODUCT_50_ID = '5a33cbba-b04c-47f1-a6d6-72594622a772';
 
-/** Todos os produtos de apoio criados na Cakto para este projeto */
-export const CAKTO_PRODUCT_IDS = [
+/** Produtos de apoio (contribuição voluntária, sem recursos) */
+export const CAKTO_SUPPORT_PRODUCT_IDS = [
   CAKTO_PRODUCT_MIN_ID, CAKTO_PRODUCT_15_ID,
   CAKTO_PRODUCT_50_ID, CAKTO_PRODUCT_FOUNDER_ID,
+] as const;
+
+/* ============================== PLANOS PRO ============================== *
+ * Fase 1 da monetização (aprovada 29/12/2026): trial PRO de 14 dias sem
+ * cartão; depois, grátis limitado mas útil. O PRO vende conveniência
+ * nova (sync automático + backup versionado) — nada sai do gratuito.
+ * Produtos criados/ativos na conta Cakto do criador em 29/12/2026.
+ */
+
+export type ProPlanId = 'pro_mensal' | 'pro_anual' | 'mestre';
+
+export interface ProPlan {
+  id: ProPlanId;
+  name: string;
+  /** preço base em reais (sem a taxa Cakto de R$ 0,99) */
+  price: number;
+  periodLabel: string;
+  /** validade concedida por compra/renovação aprovada, em dias (null = vitalício) */
+  validityDays: number | null;
+  productId: string;
+  checkoutUrl: string;
+  hero?: boolean;
+}
+
+export const PRO_PLANS: readonly ProPlan[] = [
+  {
+    id: 'pro_mensal',
+    name: 'Diário da Riqueza PRO — Mensal',
+    price: 19.9,
+    periodLabel: 'por mês',
+    validityDays: 31,
+    productId: '4057c361-583b-4888-a0db-fb2911bcedc5',
+    checkoutUrl: 'https://pay.cakto.com.br/zo5ex9i_1580013',
+  },
+  {
+    id: 'pro_anual',
+    name: 'Diário da Riqueza PRO — Anual',
+    price: 119.9,
+    periodLabel: 'por ano',
+    validityDays: 366,
+    productId: 'aceb55a2-c2a9-494c-90a2-52ee816b0c36',
+    checkoutUrl: 'https://pay.cakto.com.br/s45s7g6_1580035',
+    hero: true,
+  },
+  {
+    id: 'mestre',
+    name: 'Diário da Riqueza Mestre — Vitalício',
+    price: 299,
+    periodLabel: 'pagamento único',
+    validityDays: null,
+    productId: 'fd8d6d57-1541-4394-b5af-68078f6a0bfb',
+    checkoutUrl: 'https://pay.cakto.com.br/kmjqc4i_1580056',
+  },
+] as const;
+
+export const CAKTO_PRO_PRODUCT_IDS = PRO_PLANS.map((p) => p.productId);
+
+/** Plano PRO pelo ID do produto Cakto (null se não for plano) */
+export function proPlanByProductId(id: unknown): ProPlan | null {
+  return PRO_PLANS.find((p) => p.productId === id) ?? null;
+}
+
+/**
+ * Allowlist ESTRITA de produtos do projeto (apoios + planos PRO).
+ * O filtro por nome foi removido do painel: as credenciais de produção
+ * enxergavam outra conta e o nome trazia planos que não eram desta
+ * conta (investigação 29/12/2026). Só ID conhecido entra.
+ */
+export const CAKTO_PRODUCT_IDS = [
+  ...CAKTO_SUPPORT_PRODUCT_IDS,
+  ...CAKTO_PRO_PRODUCT_IDS,
 ] as const;
 
 /* ====================== ESCOPO: PRODUTOS DO PROJETO ====================== */
@@ -52,7 +123,8 @@ export const CAKTO_PRODUCT_IDS = [
  * A conta Cakto também contém produtos de OUTROS apps do criador
  * (Destrava, ResíduoZero, PsicoRisk...). Todo dado do painel /admin e das
  * APIs deste projeto é filtrado para incluir SOMENTE produtos do Diário da
- * Riqueza — por ID conhecido ou pelo nome do produto.
+ * Riqueza — SOMENTE por ID conhecido (allowlist estrita; o filtro por
+ * nome foi removido em 29/12/2026 — ver CAKTO_PRODUCT_IDS).
  */
 
 /** O id pertence a um produto do projeto? */
@@ -297,8 +369,8 @@ export function formatSupporterName(fullName: string): string {
  * O handler registra um resumo sem PII de forma idempotente quando há
  * armazenamento remoto configurado (KV/Blob); sem armazenamento, loga
  * de forma estruturada e responde stored:false, sem fingir persistência.
- * Nenhum benefício é liberado pelo webhook: o MURAL lê o estado VIVO da
- * API da Cakto.
+ * Compras dos planos PRO registram o direito de ativação (hash, sem PII
+ * em claro — src/lib/pro-server.ts); o MURAL lê o estado VIVO da API.
  */
 export const CAKTO_WEBHOOK_EVENTS = [
   'purchase_approved',
