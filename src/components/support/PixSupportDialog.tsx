@@ -128,7 +128,7 @@ export function PixSupportDialog({
               >
                 <span className="flex items-center gap-2">
                   <HeartHandshake className="h-4 w-4" aria-hidden="true" />
-                  {tier.label}
+                  {tier.label} · total {formatPriceBRL(caktoCheckoutTotal(tier.amount))}
                 </span>
                 <ExternalLink className="h-4 w-4 opacity-70" aria-hidden="true" />
               </a>
@@ -148,7 +148,7 @@ export function PixSupportDialog({
             >
               <span className="flex items-center gap-2">
                 <Crown className="h-4 w-4" aria-hidden="true" />
-                Fundador — {`R$ ${CAKTO_FOUNDER_PRICE.toFixed(2).replace('.', ',')}/mês`}
+                Fundador — {`R$ ${CAKTO_FOUNDER_PRICE.toFixed(2).replace('.', ',')}/mês`} · total {formatPriceBRL(caktoCheckoutTotal(CAKTO_FOUNDER_PRICE))}/mês
               </span>
               <ExternalLink className="h-4 w-4 opacity-70" aria-hidden="true" />
             </a>

@@ -149,7 +149,7 @@ export function Onboarding() {
                   <div className="mt-4 flex items-start gap-2 rounded-xl border border-gold/20 bg-gold/5 p-3 text-left">
                     <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
                     <p className="text-xs text-muted-foreground">
-                      Você começa com <span className="font-semibold text-gold">dados de exemplo</span> (dias de
+                      Você começa com{' '}<span className="font-semibold text-gold">dados de exemplo</span>{' '}(dias de
                       diário, metas, orçamento e estudos) para explorar o método na prática — depois edita ou
                       apaga tudo como quiser. Um tour guiado lhe espera no final.
                     </p>

@@ -21,7 +21,7 @@ import { Button } from '@/components/ui/button';
 import { PixSupportDialog } from '@/components/support/PixSupportDialog';
 import {
   CAKTO_FOUNDER_CHECKOUT_URL, CAKTO_FOUNDER_PRICE, CAKTO_TIERS,
-  caktoFeeNote, tierCheckoutUrl,
+  caktoCheckoutTotal, caktoFeeNote, formatPriceBRL, tierCheckoutUrl,
 } from '@/lib/cakto';
 
 export function SupportOptions() {
@@ -74,7 +74,7 @@ export function SupportOptions() {
                 {tier.hint}
               </span>
               <span className="mt-4 inline-flex h-10 w-full items-center justify-center rounded-xl bg-gold text-sm font-semibold text-black transition-colors group-hover:bg-gold-light">
-                Apoiar agora
+                Apoiar agora · total {formatPriceBRL(caktoCheckoutTotal(tier.amount))}
               </span>
               <span className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
                 {caktoFeeNote(tier.amount)}

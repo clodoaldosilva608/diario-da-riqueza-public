@@ -77,7 +77,7 @@ export function DiaryView() {
         <div>
           <h2 className="font-display text-2xl font-bold">Registro do dia</h2>
           <p className="text-sm text-muted-foreground">
-            {entries.length} registro(s) em {selectedYear} — consistência é tudo.
+            {entries.length}{' '}registro(s) em{' '}{selectedYear} — consistência é tudo.
           </p>
         </div>
         <Button onClick={openNewEntry} className="bg-gold text-black hover:bg-gold-light">

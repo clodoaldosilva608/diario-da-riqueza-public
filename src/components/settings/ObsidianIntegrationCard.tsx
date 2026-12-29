@@ -183,7 +183,7 @@ export function ObsidianIntegrationCard() {
               <Package className="mr-1.5 h-4 w-4" /> {zipBusy ? 'Gerando…' : 'Exportar vault (.zip)'}
             </Button>
             <span className="text-xs text-muted-foreground">
-              Funciona em qualquer navegador — extraia dentro do seu vault e abra o <b>00-Dashboard</b>.
+              Funciona em qualquer navegador — extraia dentro do seu vault e abra o{' '}<b>00-Dashboard</b>.
             </span>
           </div>
         </div>
@@ -289,14 +289,14 @@ export function ObsidianIntegrationCard() {
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
           <div className="space-y-1">
             <p>
-              <b className="text-foreground">Fluxo coerente:</b> tudo continua local no app.
+              <b className="text-foreground">Fluxo coerente:</b>{' '}tudo continua local no app.
               Ao conectar o vault, o app cria a pasta <code>Diario_da_Riqueza/</code> dentro dele e
               só escreve lá. O estado completo vai em <code>_dados/diario-da-riqueza.json</code> —
               se o seu vault sincroniza (iCloud, Syncthing, Obsidian Sync, Git…), os dados do app
               viajam junto entre celular e computador.
             </p>
             <p>
-              No Obsidian, as seções <b>Reflexões</b> e <b>Em prática</b> das entradas do diário são
+              No Obsidian, as seções{' '}<b>Reflexões</b>{' '}e{' '}<b>Em prática</b>{' '}das entradas do diário são
               editáveis — na próxima sincronização elas voltam para o app. Conflitos são resolvidos
               pela edição mais recente, e deleções usam tombstones (nada reaparece do nada).
             </p>

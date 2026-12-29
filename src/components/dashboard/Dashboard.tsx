@@ -165,7 +165,7 @@ export function Dashboard({ onOpenEntry }: { onOpenEntry: (date: string) => void
               Você começa com dados de exemplo prontos
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              {exampleCount} registro(s) de demonstração (diário, metas, orçamento e estudos) para você
+              {exampleCount}{' '}registro(s) de demonstração (diário, metas, orçamento e estudos) para você
               ver o método funcionando. Eles não contam para sua meta, sequência nem XP. Explore, edite ou apague quando quiser.
             </p>
           </div>

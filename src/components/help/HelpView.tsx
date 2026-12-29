@@ -287,7 +287,7 @@ export function HelpView() {
         <CardContent className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline" className="border-gold/40 text-gold">
-              {exampleCount} registro(s) de exemplo
+              {exampleCount}{' '}registro(s) de exemplo
             </Badge>
             <span className="text-xs text-muted-foreground">
               diário, metas, sonhos, orçamento e estudos — editáveis individualmente como qualquer registro.
@@ -450,7 +450,7 @@ export function HelpView() {
           <AlertDialogHeader>
             <AlertDialogTitle>Apagar todos os dados de exemplo?</AlertDialogTitle>
             <AlertDialogDescription>
-              Serão removidos {exampleCount} registro(s) marcados como exemplo (diário, metas, sonhos,
+              Serão removidos {exampleCount}{' '}registro(s) marcados como exemplo (diário, metas, sonhos,
               orçamento, estudos e o XP semeado). Seus registros reais NÃO são tocados. A remoção será
               propagada ao vault Obsidian na próxima sincronização.
             </AlertDialogDescription>
